@@ -1,0 +1,31 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*.*.*"
+
+jobs:
+  deploy:
+    name: Deploy to ${{ matrix.environment }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        environment: [staging, production]
+    environment: ${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Placeholder — configure secrets
+        run: |
+          echo "Configurer les secrets GitHub pour l'environnement : ${{ matrix.environment }}"
+          echo "  DOCKER_REGISTRY_USERNAME / DOCKER_REGISTRY_PASSWORD"
+          echo "  SSH_HOST / SSH_USER / SSH_PRIVATE_KEY"
+          echo "  APP_KEY, DB_*, REDIS_*, STRIPE_*, PAYPAL_*, CMI_*"
+          echo "  FRONTEND_URL, API_URL"
+
+      # Exemple futur :
+      # - docker build -f docker/backend/Dockerfile -t $REGISTRY/aurous-backend:${{ github.sha }} .
+      # - docker push ...
+      # - ssh deploy@host 'docker compose pull && docker compose up -d'

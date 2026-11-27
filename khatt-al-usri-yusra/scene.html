@@ -1,0 +1,70 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans-arabic/arabic-700.css">
+<link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans-arabic/arabic-500.css">
+<link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans-arabic/latin-700.css">
+<script>
+const q = new URLSearchParams(location.search);
+window.CFG = { W: +(q.get('w') || 1080), H: +(q.get('h') || 1920) };
+</script>
+<style>
+html,body{margin:0;background:#000}
+#stage{position:relative;overflow:hidden}
+#svg{position:absolute;inset:0}
+#caps{position:absolute;inset:0;pointer-events:none}
+.cap{position:absolute;left:6%;right:6%;direction:rtl;text-align:center;font-family:'IBM Plex Sans Arabic';font-weight:700;color:var(--ink);white-space:normal}
+.cap span{display:inline-block;will-change:transform}
+.cap .hl{color:#EE7B30}
+.cap .sm{font-size:.42em;font-weight:500;vertical-align:.55em;opacity:.9}
+</style></head><body>
+<div id="stage"><svg id="svg"></svg><div id="caps"></div></div>
+<script src="timing.js"></script><script src="engine.js"></script>
+<script>
+function hole(x, k) {
+  const hw = 58 * u * span(k, 0, 1, easeOut), hh = 24 * u * span(k, 0, 1, easeOut), y = GY - 6 * u;
+  const id = gid();
+  return `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(hw)}" ry="${f1(hh)}" fill="${BG.dark ? '#0a0c12' : '#2a221c'}" opacity="${f1(.75 + .2 * span(k, 0, 1))}"/><ellipse cx="${f1(x)}" cy="${f1(y + hh * .35)}" rx="${f1(hw * .85)}" ry="${f1(hh * .55)}" fill="${OR}" opacity="${f1(.12 * span(k, .4, 1))}"/>`;
+}
+const BEATS = [
+  { d: 2.51, bg: 'navy', text: 'أتظنّ *الكرب*/ خاتمةً للأمر؟', draw: lt => clock(CX, GY-320*u, 52, lt, .35) + fig({x:CX, pose:P.ask(lt)}) },
+  { d: 2.11, bg: 'navy', text: 'الناسُ ترسم *النهاية*', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => crowd(4, {s:.58, gap:130}, i=>({pose:P.sad()})) },
+  { d: 3.29, bg: 'night', text: 'لكن *سورة الشرح*/ تقول غيرَ ذلك', tr: 'iris', at: [CX, MID-40*u], draw: lt => book(CX, MID-40*u, span(lt,.2,1.2), lt, .85) + fig({x:CX-140*u, s:.9, pose:P.lookUp()}) },
+  { d: 2.51, bg: 'night', text: 'فَإِنَّ مَعَ *الْعُسْرِ*/ يُسْرًا', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => cone(CX, span(lt,.1,1), 140) + arcs(CX, GY-200*u, 120*u, lt) },
+  { d: 2.51, bg: 'peach', text: 'ليس في غدٍ بعيد', draw: lt => fig({x:CX, pose:P.shrug()}) },
+  { d: 2.51, bg: 'peach', text: '*مَعَهُ* في آنٍ واحد', draw: lt => (()=>{fig({x:CX, hl:1, pose:P.stand()}); return halo(fig.last.head[0], fig.last.head[1], fig.last.hr*2.2, span(lt,.3,1), lt);})() },
+  { d: 2.11, bg: 'navy', text: 'لماذا *تكرّرت* الآية؟', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => qmark(CX, MID-30*u, 70, span(lt,.2,.9)) },
+  { d: 2.51, bg: 'night', text: 'إِنَّ مَعَ *الْعُسْرِ*/ يُسْرًا', tr: 'iris', at: [CX, GY-260*u], draw: lt => book(CX, MID-20*u, span(lt,.15,1), lt) + rays(CX, GY-260*u, 40*u, 110*u, 12, span(lt,.4,1), lt) },
+  { d: 1.72, bg: 'cream', text: 'ثانيةً… *تأكيد*', draw: lt => check(CX, GY-280*u, 34, span(lt,.2,1)) },
+  { d: 2.11, bg: 'navy', text: 'ليس *عسرًا* واحدًا', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => scribble(CX, GY-380*u, 38*u, span(lt,.1,1), lt) },
+  { d: 1.72, bg: 'cream', text: '*يُسْران* يغلِبَانه', tr: 'iris', at: [CX+100*u, GY-200*u], draw: lt => sun(CX-100*u, span(lt,.2,1), lt, 48) + sun(CX+100*u, span(lt,.35,1), lt+1, 48) },
+  { d: 2.9, bg: 'navy', text: 'ليس الأمرُ أنّ *الكرب*/ يبقى', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => scribble(CX, GY-400*u, 46*u, .9, lt) + fig({x:CX, pose:P.sad()}) },
+  { d: 2.11, bg: 'navy', text: 'بل أنّك *تستعجل*', draw: lt => clock(CX+40*u, GY-300*u, 48, lt, .8) + fig({x:CX-60*u, pose:P.think()}) },
+  { d: 2.51, bg: 'sand', text: 'العسر كَ*جحر*/ في الأرض', tr: 'iris', at: [CX, GY-8*u], draw: lt => hole(CX, span(lt,0,1)) + scribble(CX, GY-50*u, 22*u, span(lt,.3,1), lt) },
+  { d: 2.11, bg: 'navy', text: 'ضيقٌ من الداخل', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => hole(CX,1) + fig({x:CX, g:GY-18*u, s:.85, pose:mixPose(P.sit(),P.sad(),.6)}) + scribble(CX, GY-120*u, 28*u, .8, lt) },
+  { d: 2.11, bg: 'cream', text: 'واليسر يدخل/ *ويُخرجه*', tr: 'iris', at: [CX, GY-8*u], sfx: [[.3,'step',-8],[.7,'step',-8]], draw: lt => (()=>{const k=span(lt,.2,1); return hole(CX,1)+fig({x:CX, g:GY-18*u, s:.85, alpha:1-k, pose:P.sad()})+fig({x:CX+140*u, hl:1, pose:P.walk(lt)})+rays(CX, GY-80*u, 30*u, 90*u, 14, k, lt);})() },
+  { d: 2.51, bg: 'peach', text: 'في التفسير…/ مثلٌ بسيط', draw: lt => fig({x:CX, pose:P.think()}) + bulb(CX+100*u, GY-350*u, span(lt,.3,1), lt, .75) },
+  { d: 2.11, bg: 'navy', text: 'العسر داخل *الجحر*', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => hole(CX,1)+scribble(CX, GY-90*u, 32*u, 1, lt)+cross(CX+120*u, GY-320*u, 22, span(lt,.4,1)) },
+  { d: 2.11, bg: 'peach', text: 'واليسر خلفه/ *حالًا*', tr: 'iris', at: [CX+80*u, GY-200*u], sfx: [[.3,'step',-8],[.7,'step',-8]], draw: lt => hole(CX,1)+fig({x:CX-160*u+span(lt,0,1.8)*200*u, hl:1, pose:P.walk(lt)})+sun(CX, span(lt,.5,1.3), lt, 55) },
+  { d: 2.51, bg: 'night', text: '{سورة الشرح} نزلت/ *مرتين*', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => book(CX, MID-40*u, span(lt,.2,1.2), lt, .85) + fig({x:CX-140*u, s:.9, pose:P.lookUp()}) },
+  { d: 2.51, bg: 'night', text: 'فَإِنَّ مَعَ *الْعُسْرِ*/ يُسْرًا', draw: lt => rays(CX, GY-280*u, 50*u, 130*u, 16, span(lt,.2,1), lt)+fig({x:CX, pose:P.lookUp()}) },
+  { d: 2.51, bg: 'night', text: 'إِنَّ مَعَ *الْعُسْرِ*/ يُسْرًا', tr: 'iris', at: [CX, GY-280*u], draw: lt => rays(CX, GY-300*u, 55*u, 140*u, 18, 1, lt)+rings(CX, GY-250*u, 100*u, lt) },
+  { d: 2.51, bg: 'cream', text: 'لا يغلب عسرٌ/ *يُسْرَيْن*', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => bars(CX, [.4,.55,.7,.95], span(lt,.2,1)) },
+  { d: 2.9, bg: 'navy', text: 'هل أنت في *ضيق*/ الآن؟', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => fig({x:CX, hl:1, pose:P.sad()}) + scribble(CX+10*u, GY-360*u, 30*u, .7, lt) },
+  { d: 1.72, bg: 'peach', text: 'اليسر *قريب*', tr: 'iris', at: [CX+60*u, GY-220*u], sfx: [[.3,'step',-8],[.7,'step',-8]], draw: lt => door(CX+60*u, span(lt,.35,1.2), lt, 95, 200) + fig({x:CX-90*u, pose:P.walk(lt)}) },
+  { d: 2.11, bg: 'sand', text: 'فَإِذَا فَرَغْتَ/ *فَانْصَبْ*', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => fig({x:CX, pose:P.stand()}) + check(CX, GY-300*u, 28, span(lt,.5,1)) },
+  { d: 2.11, bg: 'peach', text: 'وَإِلَىٰ رَبِّكَ/ *فَارْغَبْ*', tr: 'iris', at: [CX, GY-300*u], sfx: [[.5,'chime',-4]], draw: lt => fig({x:CX, pose:P.dua()}) + glow(CX, GY-340*u, 130*u, .4*span(lt,.2,1)) },
+  { d: 2.11, bg: 'cream', text: 'ارفع يديك/ *بصبر*', draw: lt => fig({x:CX, pose:P.raise(lt)}) + arcs(CX, GY-360*u, 110*u, lt) },
+  { d: 1.72, bg: 'sand', text: 'الضيق *يضمحل*', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => scribble(CX, GY-380*u, 20*u+16*u*(1-span(lt,.2,1.2)), 1, lt) },
+  { d: 1.72, bg: 'peach', text: 'واليسر *يكبر*', tr: 'iris', at: [CX, GY-320*u], draw: lt => rings(CX, GY-320*u, 130*u, lt) + sun(CX, span(lt,.2,1), lt, 58) },
+  { d: 2.51, bg: 'navy', text: 'لا تستعجل/ على *الفرج*', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => clock(CX+20*u, GY-300*u, 46, lt, .15) + fig({x:CX-80*u, pose:P.think()}) },
+  { d: 1.72, bg: 'cream', text: 'واصل *خطواتك*', sfx: [[.3,'step',-8],[.7,'step',-8]], draw: lt => hole(CX-40*u,.6)+fig({x:CX-120*u+span(lt,0,2)*140*u, pose:P.walk(lt)}) },
+  { d: 1.72, bg: 'peach', text: 'نحو اليسر', tr: 'iris', at: [CX+80*u, GY-150*u], sfx: [[.3,'step',-8],[.7,'step',-8]], draw: lt => fig({x:CX-span(lt,0,1.6)*100*u, hl:1, pose:P.walk(lt)}) + sun(CX+80*u, span(lt,.3,1.1), lt) },
+  { d: 2.51, bg: 'sand', text: 'ولو لم ترَه/ *بعد*', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => fig({x:CX, pose:P.lookUp()}) + qmark(CX, GY-400*u, 40, span(lt,.3,.9), OR) },
+  { d: 2.11, bg: 'night', text: 'ربُّك قالها/ *مرتين*', tr: 'iris', at: [CX, MID], draw: lt => book(CX, MID, span(lt,.2,1), lt, .7) },
+  { d: 1.72, bg: 'cream', text: 'لئلّا *تنسى*', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => bulb(CX, GY-360*u, span(lt,.2,1), lt) },
+  { d: 2.51, bg: 'peach', text: 'فَإِنَّ مَعَ *الْعُسْرِ*/ يُسْرًا', draw: lt => fig({x:CX, hl:1, pose:P.cheer(lt)}) },
+  { d: 2.51, bg: 'sand', text: 'إِنَّ مَعَ *الْعُسْرِ*/ يُسْرًا', tr: 'iris', at: [CX, GY-280*u], draw: lt => arcs(CX, GY-280*u, 140*u, lt, 5) + glow(CX, GY-300*u, 160*u, .45) },
+  { d: 1.72, bg: 'peach', text: 'اليسر *مَعَك*', tr: 'wipe', sfx: [[.2,'pop',-6]], draw: lt => (()=>{let s=fig({x:CX-70*u, hl:1}); s+=rings(fig.last.head[0],fig.last.head[1]+50*u,90*u,lt); s+=fig({x:CX+70*u}); s+=rings(fig.last.head[0],fig.last.head[1]+50*u,90*u,lt+.3); return s;})() },
+  { d: 2.51, bg: 'cream', text: 'اذكرها/ *إذا ضاق بك*', sfx: [[.5,'chime',-4]], draw: lt => hole(CX,1)+sun(CX, span(lt,.2,1), lt, 52)+fig({x:CX, pose:P.raise(lt)}) },
+];
+init();
+</script></body></html>

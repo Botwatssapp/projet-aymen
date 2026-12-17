@@ -40,7 +40,11 @@ class AuthController
 
     public function logout(Request $request): JsonResponse
     {
-        $this->auth->logout($request->user(), $request->boolean('all_devices'));
+        $this->auth->logout(
+            $request->user(),
+            $request->boolean('all_devices'),
+            $request->bearerToken(),
+        );
 
         return ApiResponse::message('Déconnexion effectuée.');
     }

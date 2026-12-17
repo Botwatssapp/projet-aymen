@@ -117,9 +117,10 @@ class CMIGateway implements PaymentGatewayInterface
             return PaymentResult::failed('CMI n\'est pas configuré.', 'GATEWAY_NOT_CONFIGURED');
         }
 
-        Log::info('cmi.refund.create', ['payment' => $payment->uuid, 'amount' => $amount, 'reason' => $reason]);
-
-        return PaymentResult::captured((string) $payment->gateway_reference, ['amount' => $amount]);
+        return PaymentResult::failed(
+            'Remboursement CMI hors périmètre V1.',
+            'CMI_REFUND_NOT_SUPPORTED_V1',
+        );
     }
 
     /**

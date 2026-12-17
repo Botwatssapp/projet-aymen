@@ -31,6 +31,14 @@ class PaymentService
      */
     public function initiate(Order $order, string $methodCode, array $payload = []): array
     {
+        if (! config('payments.online_checkout_enabled')) {
+            throw new DomainException(
+                'Le paiement en ligne est temporairement indisponible.',
+                503,
+                'ONLINE_PAYMENT_DISABLED',
+            );
+        }
+
         if ($order->status->isPaid()) {
             throw new DomainException('Cette commande est déjà payée.', 422, 'ORDER_ALREADY_PAID');
         }
@@ -46,6 +54,10 @@ class PaymentService
         }
 
         $gateway = $this->gateways->gateway($method->gateway);
+
+        if (! $gateway->isConfigured()) {
+            throw new DomainException('Moyen de paiement indisponible.', 422, 'PAYMENT_METHOD_UNAVAILABLE');
+        }
 
         $payment = Payment::create([
             'order_id' => $order->getKey(),
@@ -134,6 +146,21 @@ class PaymentService
             return ['handled' => false, 'event' => $result->event];
         }
 
+        if ($this->isProviderRefundWebhookStatus($result->status)) {
+            Log::warning('payments.webhook.refund_ignored_pending_refund_ledger', [
+                'gateway' => $gatewayName,
+                'event' => $result->event,
+                'payment_id' => $payment->getKey(),
+                'order_id' => $payment->order_id,
+            ]);
+
+            return [
+                'handled' => false,
+                'event' => $result->event,
+                'reason' => 'REFUND_WEBHOOK_REQUIRES_REFUND_LEDGER',
+            ];
+        }
+
         return DB::transaction(function () use ($payment, $result): array {
             $this->recordTransaction($payment, 'webhook', null, $result->payload);
 
@@ -161,6 +188,15 @@ class PaymentService
 
             return ['handled' => true, 'event' => $result->event];
         });
+    }
+
+    private function isProviderRefundWebhookStatus(string $status): bool
+    {
+        return in_array($status, [
+            'refunded',
+            Payment::STATUS_REFUNDED,
+            Payment::STATUS_PARTIALLY_REFUNDED,
+        ], true);
     }
 
     private function recordTransaction(

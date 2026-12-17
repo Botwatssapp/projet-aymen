@@ -21,10 +21,47 @@ class AddressController
         return ApiResponse::success(AddressResource::collection($addresses));
     }
 
+    public function defaultAddress(Request $request): JsonResponse
+    {
+        $address = $request->user()
+            ->addresses()
+            ->orderByDesc('is_default')
+            ->orderByDesc('updated_at')
+            ->first();
+
+        if ($address === null) {
+            return ApiResponse::error('Aucune adresse enregistrée.', 404, [], 'ADDRESS_NOT_FOUND');
+        }
+
+        return ApiResponse::success(new AddressResource($address));
+    }
+
+    public function makeDefault(Request $request, string $uuid): JsonResponse
+    {
+        if (! $request->user()->addresses()->where('uuid', $uuid)->exists()) {
+            return ApiResponse::error('Accès refusé.', 403, [], 'FORBIDDEN');
+        }
+
+        $address = $this->find($request, $uuid);
+
+        DB::transaction(function () use ($address): void {
+            $address->update(['is_default' => true]);
+            $this->ensureSingleDefault($address);
+        });
+
+        return ApiResponse::success(new AddressResource($address->refresh()), 'Adresse par défaut mise à jour.');
+    }
+
     public function store(StoreAddressRequest $request): JsonResponse
     {
         $address = DB::transaction(function () use ($request): Address {
-            $address = $request->user()->addresses()->create($request->validated());
+            $data = $request->validated();
+
+            if (! $request->user()->addresses()->exists() && ! array_key_exists('is_default', $data)) {
+                $data['is_default'] = true;
+            }
+
+            $address = $request->user()->addresses()->create($data);
             $this->ensureSingleDefault($address);
 
             return $address;
@@ -35,6 +72,10 @@ class AddressController
 
     public function update(StoreAddressRequest $request, string $uuid): JsonResponse
     {
+        if (! $request->user()->addresses()->where('uuid', $uuid)->exists()) {
+            return ApiResponse::error('Accès refusé.', 403, [], 'FORBIDDEN');
+        }
+
         $address = $this->find($request, $uuid);
 
         DB::transaction(function () use ($address, $request): void {
@@ -47,7 +88,30 @@ class AddressController
 
     public function destroy(Request $request, string $uuid): JsonResponse
     {
-        $this->find($request, $uuid)->delete();
+        if (! $request->user()->addresses()->where('uuid', $uuid)->exists()) {
+            return ApiResponse::error('Accès refusé.', 403, [], 'FORBIDDEN');
+        }
+
+        $address = $this->find($request, $uuid);
+        $wasDefault = $address->is_default;
+        $userId = (int) $address->user_id;
+
+        DB::transaction(function () use ($address, $wasDefault, $userId): void {
+            $address->delete();
+
+            if (! $wasDefault) {
+                return;
+            }
+
+            $next = Address::query()
+                ->where('user_id', $userId)
+                ->orderByDesc('updated_at')
+                ->first();
+
+            if ($next !== null) {
+                $next->update(['is_default' => true]);
+            }
+        });
 
         return ApiResponse::message('Adresse supprimée.');
     }

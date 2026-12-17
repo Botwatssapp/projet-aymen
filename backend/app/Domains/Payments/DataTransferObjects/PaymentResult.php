@@ -20,6 +20,7 @@ final readonly class PaymentResult
         public ?string $message = null,
         public ?string $failureCode = null,
         public array $raw = [],
+        public bool $simulated = false,
     ) {}
 
     /**

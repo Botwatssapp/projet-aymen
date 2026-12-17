@@ -20,7 +20,7 @@ class CouponService
         $coupon = Coupon::where('code', strtoupper(trim($code)))->first();
 
         if ($coupon === null) {
-            throw new DomainException('Ce code promo est introuvable.', 404, 'COUPON_NOT_FOUND');
+            throw new DomainException('Ce code promo est introuvable.', 422, 'COUPON_NOT_FOUND');
         }
 
         if (! $coupon->is_active) {

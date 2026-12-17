@@ -45,12 +45,19 @@ class CartService
             }
         } else {
             $cart = $guestToken !== null
-                ? Cart::active()->where('session_token', $guestToken)->first()
+                ? Cart::active()->where('session_token', $guestToken)->whereNull('user_id')->first()
                 : null;
 
             if ($cart === null && $create) {
+                $token = $guestToken;
+
+                if ($token !== null && Cart::query()->where('session_token', $token)->exists()) {
+                    // Jeton déjà consommé par un compte : on ne rattache pas un panier client existant.
+                    $token = Str::random(48);
+                }
+
                 $cart = Cart::create([
-                    'session_token' => $guestToken ?? Str::random(48),
+                    'session_token' => $token ?? Str::random(48),
                     'status' => Cart::STATUS_ACTIVE,
                     'currency' => config('aurous.currency', 'MAD'),
                     'expires_at' => now()->addDays(14),
@@ -222,51 +229,251 @@ class CartService
     }
 
     /**
-     * Fusionne le panier invité dans le panier de l'utilisateur après login.
+     * Point d'entrée idempotent : fusionne le panier invité (jeton) dans le compte.
+     * Aucun identifiant client n'est accepté — seul le jeton invité fait foi.
+     */
+    public function mergeGuestCartForUser(User $user, ?string $guestToken): Cart
+    {
+        $guestToken = $guestToken !== null ? trim($guestToken) : '';
+
+        if ($guestToken === '') {
+            return $this->resolve($user, null);
+        }
+
+        $bound = Cart::query()
+            ->where('session_token', $guestToken)
+            ->whereNotNull('user_id')
+            ->first();
+
+        if ($bound !== null && (int) $bound->user_id !== (int) $user->getKey()) {
+            return $this->resolve($user, null);
+        }
+
+        $merged = $this->attachGuestCartToUser($guestToken, $user);
+
+        if ($merged !== null) {
+            return $merged;
+        }
+
+        // Jeton invalide, expiré ou déjà fusionné : on renvoie le panier compte sans erreur.
+        return $this->resolve($user, null);
+    }
+
+    /**
+     * Fusionne le panier invité dans le panier de l'utilisateur (login / inscription / POST merge).
      */
     public function attachGuestCartToUser(string $guestToken, User $user): ?Cart
     {
-        $guestCart = Cart::active()->where('session_token', $guestToken)->with('items')->first();
+        $guestToken = trim($guestToken);
+
+        if ($guestToken === '') {
+            return null;
+        }
+
+        $guestCart = Cart::active()
+            ->where('session_token', $guestToken)
+            ->with(['items.product', 'items.variant'])
+            ->first();
 
         if ($guestCart === null) {
             return null;
         }
 
-        $userCart = Cart::active()->where('user_id', $user->getKey())->latest('id')->first();
-
-        if ($userCart === null) {
-            $guestCart->forceFill([
-                'user_id' => $user->getKey(),
-                'session_token' => null,
-            ])->save();
-
-            return $this->recalculate($guestCart);
-        }
-
-        DB::transaction(function () use ($guestCart, $userCart): void {
-            foreach ($guestCart->items as $item) {
-                $existing = $userCart->items()
-                    ->where('product_id', $item->product_id)
-                    ->where('product_variant_id', $item->product_variant_id)
-                    ->first();
-
-                if ($existing instanceof CartItem) {
-                    $existing->quantity += $item->quantity;
-                    $existing->recalculate();
-                    $existing->save();
-
-                    continue;
-                }
-
-                $clone = $item->replicate(['cart_id']);
-                $clone->cart_id = $userCart->getKey();
-                $clone->save();
+        if ($guestCart->user_id !== null) {
+            if ((int) $guestCart->user_id === (int) $user->getKey()) {
+                return $this->recalculate($guestCart);
             }
 
-            $guestCart->forceFill(['status' => Cart::STATUS_CONVERTED])->save();
-        });
+            // Jeton déjà rattaché à un autre compte : aucune fusion possible.
+            return null;
+        }
 
-        return $this->recalculate($userCart->fresh(['items']));
+        return DB::transaction(function () use ($guestCart, $user, $guestToken): Cart {
+            $userCart = Cart::query()
+                ->active()
+                ->where('user_id', $user->getKey())
+                ->lockForUpdate()
+                ->latest('id')
+                ->first();
+
+            if ($userCart === null) {
+                $guestCart->forceFill([
+                    'user_id' => $user->getKey(),
+                    'session_token' => null,
+                    'expires_at' => now()->addDays(30),
+                ])->save();
+
+                $this->pruneAndRefreshCartLines($guestCart);
+                $this->invalidateDuplicateGuestTokens($guestToken, $guestCart->getKey());
+
+                return $this->recalculate($guestCart);
+            }
+
+            if ($userCart->coupon_code === null && $guestCart->coupon_code !== null) {
+                $userCart->coupon_code = $guestCart->coupon_code;
+                $userCart->save();
+            }
+
+            foreach ($guestCart->items as $item) {
+                $this->mergeGuestLineIntoUserCart($userCart, $item);
+            }
+
+            $guestCart->items()->delete();
+            $guestCart->forceFill([
+                'status' => Cart::STATUS_CONVERTED,
+                'session_token' => null,
+                'coupon_code' => null,
+            ])->save();
+
+            $this->invalidateDuplicateGuestTokens($guestToken, $userCart->getKey());
+
+            return $this->recalculate($userCart->fresh(['items.product:id,uuid,name,slug,currency', 'items.variant']));
+        });
+    }
+
+    /**
+     * Empêche la réutilisation d'un jeton invité sur plusieurs paniers actifs.
+     */
+    private function invalidateDuplicateGuestTokens(string $guestToken, int $exceptCartId): void
+    {
+        Cart::query()
+            ->where('session_token', $guestToken)
+            ->whereKeyNot($exceptCartId)
+            ->update([
+                'session_token' => null,
+                'status' => Cart::STATUS_CONVERTED,
+            ]);
+    }
+
+    /**
+     * @return int Quantité effectivement fusionnée (0 si ligne ignorée).
+     */
+    private function mergeGuestLineIntoUserCart(Cart $userCart, CartItem $guestItem): int
+    {
+        $product = Product::query()->published()->find($guestItem->product_id);
+
+        if ($product === null) {
+            return 0;
+        }
+
+        $variant = $guestItem->product_variant_id !== null
+            ? ProductVariant::query()->find($guestItem->product_variant_id)
+            : null;
+
+        if ($guestItem->product_variant_id !== null && $variant === null) {
+            return 0;
+        }
+
+        $quantity = $guestItem->quantity;
+
+        if ($variant !== null) {
+            $quantity = min($quantity, $this->inventory->available($variant));
+        }
+
+        if ($quantity <= 0) {
+            return 0;
+        }
+
+        $unitPrice = (float) ($variant?->price ?? $product->price);
+
+        $existing = $userCart->items()
+            ->where('product_id', $product->getKey())
+            ->where(
+                'product_variant_id',
+                $variant?->getKey(),
+            )
+            ->first();
+
+        if ($existing instanceof CartItem) {
+            $newQuantity = $existing->quantity + $quantity;
+
+            if ($variant !== null) {
+                $newQuantity = min($newQuantity, $this->inventory->available($variant));
+            }
+
+            if ($newQuantity <= 0) {
+                $existing->delete();
+
+                return 0;
+            }
+
+            $existing->fill([
+                'quantity' => $newQuantity,
+                'unit_price' => $unitPrice,
+                'name' => $product->name,
+                'sku' => $variant->sku ?? $product->sku,
+                'variant_label' => $variant?->label(),
+            ]);
+            $existing->recalculate();
+            $existing->save();
+
+            return $newQuantity;
+        }
+
+        $line = new CartItem([
+            'cart_id' => $userCart->getKey(),
+            'product_id' => $product->getKey(),
+            'product_variant_id' => $variant?->getKey(),
+            'name' => $product->name,
+            'sku' => $variant->sku ?? $product->sku,
+            'variant_label' => $variant?->label(),
+            'unit_price' => $unitPrice,
+            'quantity' => $quantity,
+        ]);
+        $line->recalculate();
+        $line->save();
+
+        return $quantity;
+    }
+
+    /**
+     * Supprime les lignes invalides et recalcule les prix catalogue avant totaux.
+     */
+    private function pruneAndRefreshCartLines(Cart $cart): void
+    {
+        $cart->loadMissing(['items.product', 'items.variant']);
+
+        foreach ($cart->items as $item) {
+            $product = Product::query()->published()->find($item->product_id);
+
+            if ($product === null) {
+                $item->delete();
+
+                continue;
+            }
+
+            $variant = $item->product_variant_id !== null
+                ? ProductVariant::query()->find($item->product_variant_id)
+                : null;
+
+            if ($item->product_variant_id !== null && $variant === null) {
+                $item->delete();
+
+                continue;
+            }
+
+            $quantity = $item->quantity;
+
+            if ($variant !== null) {
+                $quantity = min($quantity, $this->inventory->available($variant));
+            }
+
+            if ($quantity <= 0) {
+                $item->delete();
+
+                continue;
+            }
+
+            $item->fill([
+                'quantity' => $quantity,
+                'unit_price' => (float) ($variant?->price ?? $product->price),
+                'name' => $product->name,
+                'sku' => $variant->sku ?? $product->sku,
+                'variant_label' => $variant?->label(),
+            ]);
+            $item->recalculate();
+            $item->save();
+        }
     }
 
     private function resolveVariant(Product $product, ?string $variantId): ?ProductVariant

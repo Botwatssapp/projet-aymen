@@ -1,4 +1,4 @@
-import { NavLink, Navigate, Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FiLogOut } from 'react-icons/fi'
 import { AnnouncementBar } from '@/components/layout/AnnouncementBar'
@@ -15,7 +15,7 @@ export function AccountLayout() {
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
 
-  if (!user) return <Navigate to="/connexion" replace />
+  if (!user) return null
 
   return (
     <div className="flex min-h-screen flex-col bg-cream-warm">

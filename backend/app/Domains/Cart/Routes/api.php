@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\Route;
 // Panier accessible aux invités : l'authentification Sanctum est optionnelle.
 Route::prefix('cart')->name('cart.')->group(function (): void {
     Route::get('/', [CartController::class, 'show'])->name('show');
+    Route::post('merge', [CartController::class, 'merge'])
+        ->middleware('auth:sanctum')
+        ->name('merge');
     Route::post('items', [CartController::class, 'addItem'])->name('items.store');
     Route::patch('items/{item}', [CartController::class, 'updateItem'])->name('items.update');
     Route::delete('items/{item}', [CartController::class, 'removeItem'])->name('items.destroy');

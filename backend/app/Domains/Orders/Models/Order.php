@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Domains\Orders\Models;
 
 use App\Domains\Orders\Enums\OrderStatus;
+use App\Domains\Orders\Enums\PaymentStatus;
+use App\Domains\Orders\Services\OrderPaymentStatusResolver;
 use App\Domains\Payments\Models\Payment;
 use App\Domains\Payments\Models\Refund;
 use App\Domains\Shipping\Models\Shipment;
@@ -134,5 +136,10 @@ class Order extends Model
     public function outstandingAmount(): float
     {
         return round((float) $this->grand_total - (float) $this->paid_total, 2);
+    }
+
+    public function paymentStatus(): PaymentStatus
+    {
+        return app(OrderPaymentStatusResolver::class)->resolve($this);
     }
 }

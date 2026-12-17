@@ -10,7 +10,7 @@ class StoreOrderRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user() !== null;
     }
 
     /**
@@ -18,38 +18,29 @@ class StoreOrderRequest extends FormRequest
      */
     public function rules(): array
     {
-        $address = [
-            'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
-            'company' => ['nullable', 'string', 'max:150'],
-            'phone' => ['nullable', 'string', 'max:32'],
-            'line1' => ['required', 'string', 'max:255'],
-            'line2' => ['nullable', 'string', 'max:255'],
-            'city' => ['required', 'string', 'max:120'],
-            'region' => ['nullable', 'string', 'max:120'],
-            'postal_code' => ['nullable', 'string', 'max:16'],
-            'country_code' => ['required', 'string', 'size:2'],
-        ];
-
-        $rules = [
-            'customer_email' => ['required', 'email:rfc', 'max:255'],
-            'customer_phone' => ['nullable', 'string', 'max:32'],
-            'customer_note' => ['nullable', 'string', 'max:1000'],
+        return [
+            'shipping_address_uuid' => ['required', 'string', 'uuid'],
+            'billing_address_uuid' => ['nullable', 'string', 'uuid'],
             'shipping_method' => ['nullable', 'string', 'max:32'],
-            'payment_method' => ['nullable', 'string', 'max:32'],
-            'shipping_address' => ['required', 'array'],
-            'billing_address' => ['nullable', 'array'],
+            'customer_note' => ['nullable', 'string', 'max:1000'],
+            'customer_email' => ['prohibited'],
+            'customer_phone' => ['prohibited'],
+            'subtotal' => ['prohibited'],
+            'discount_total' => ['prohibited'],
+            'tax_total' => ['prohibited'],
+            'shipping_total' => ['prohibited'],
+            'grand_total' => ['prohibited'],
+            'payment_status' => ['prohibited'],
+            'status' => ['prohibited'],
+            'user_id' => ['prohibited'],
+            'shipping_address' => ['prohibited'],
+            'billing_address' => ['prohibited'],
+            'payment_method' => ['prohibited'],
+            'card_number' => ['prohibited'],
+            'cvv' => ['prohibited'],
+            'card_expiry' => ['prohibited'],
+            'cardholder_name' => ['prohibited'],
         ];
-
-        foreach ($address as $field => $fieldRules) {
-            $rules['shipping_address.'.$field] = $fieldRules;
-            $rules['billing_address.'.$field] = array_map(
-                fn (string $rule) => $rule === 'required' ? 'sometimes' : $rule,
-                $fieldRules,
-            );
-        }
-
-        return $rules;
     }
 
     /**
@@ -58,11 +49,8 @@ class StoreOrderRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'shipping_address.first_name' => 'prénom de livraison',
-            'shipping_address.last_name' => 'nom de livraison',
-            'shipping_address.line1' => 'adresse de livraison',
-            'shipping_address.city' => 'ville de livraison',
-            'shipping_address.country_code' => 'pays de livraison',
+            'shipping_address_uuid' => 'adresse de livraison',
+            'billing_address_uuid' => 'adresse de facturation',
         ];
     }
 }

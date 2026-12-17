@@ -1,0 +1,33 @@
+# MySQL staging jetable — NE PAS réutiliser mysql_data ni la base métier `aurous`.
+# Démarrage : docker compose -f docker-compose.staging.yml --env-file .env.staging up -d
+name: aurous-staging
+
+services:
+  mysql-staging:
+    image: mysql:8.4
+    container_name: aurous-mysql-staging
+    ports:
+      - "127.0.0.1:${MYSQL_STAGING_PORT:?MYSQL_STAGING_PORT required}:3306"
+    environment:
+      MYSQL_DATABASE: aurous_staging
+      MYSQL_USER: aurous_staging
+      MYSQL_PASSWORD: ${MYSQL_STAGING_PASSWORD:?MYSQL_STAGING_PASSWORD required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_STAGING_ROOT_PASSWORD:?MYSQL_STAGING_ROOT_PASSWORD required}
+    volumes:
+      - mysql_staging_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - aurous_staging_net
+
+networks:
+  aurous_staging_net:
+    name: projetaymen_aurous_staging_net
+    driver: bridge
+
+volumes:
+  mysql_staging_data:
+    name: aurous_mysql_staging_data

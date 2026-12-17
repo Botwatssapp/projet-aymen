@@ -91,5 +91,11 @@ class DomainServiceProvider extends ServiceProvider
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
 
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
+
+        RateLimiter::for('analytics', fn (Request $request) => Limit::perMinute(60)->by(
+            $request->user()?->getAuthIdentifier() ?? $request->ip()
+        ));
+
+        RateLimiter::for('contact', fn (Request $request) => Limit::perMinute(8)->by($request->ip()));
     }
 }

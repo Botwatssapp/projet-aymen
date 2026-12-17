@@ -11,7 +11,7 @@ class OrderPolicy
 {
     public function view(User $user, Order $order): bool
     {
-        return $order->user_id === $user->getKey() || $user->hasRole(['admin', 'manager']);
+        return (int) $order->user_id === (int) $user->getKey();
     }
 
     public function cancel(User $user, Order $order): bool
@@ -21,6 +21,6 @@ class OrderPolicy
 
     public function update(User $user, Order $order): bool
     {
-        return $user->hasRole(['admin', 'manager']);
+        return $user->isAdmin();
     }
 }

@@ -27,7 +27,7 @@ export function ProductDetail() {
 
   const { data: product, isLoading, isError, refetch } = useProduct(slug)
   const related = useRelatedProducts(slug, 4)
-  const reviews = useProductReviews(product?.id)
+  const reviews = useProductReviews(product?.slug, product?.name)
 
   const addLine = useCartStore((state) => state.addLine)
   const openCartDrawer = useUiStore((state) => state.openCartDrawer)
@@ -75,13 +75,18 @@ export function ProductDetail() {
   const soldOut = variant.stock === 0
 
   const onAdd = () => {
-    addLine(product, variant, quantity)
-    pushToast({
-      tone: 'success',
-      title: t('product.addedToCart'),
-      description: `${product.name} — ${variant.label}`,
-    })
-    openCartDrawer()
+    void addLine(product, variant, quantity)
+      .then(() => {
+        pushToast({
+          tone: 'success',
+          title: t('product.addedToCart'),
+          description: `${product.name} — ${variant.label}`,
+        })
+        openCartDrawer()
+      })
+      .catch(() => {
+        pushToast({ tone: 'error', title: t('common.error') })
+      })
   }
 
   return (

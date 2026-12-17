@@ -33,6 +33,12 @@ class ProductVariantResource extends JsonResource
             'is_default' => $this->is_default,
             'available_quantity' => (int) $available,
             'in_stock' => (int) $available > 0,
+            'is_active' => $this->is_active,
+            'inventory' => $this->whenLoaded('inventory', fn () => $this->inventory ? [
+                'quantity' => (int) $this->inventory->quantity,
+                'reserved' => (int) $this->inventory->reserved,
+                'available' => $this->inventory->available(),
+            ] : null),
         ];
     }
 }

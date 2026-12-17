@@ -1,7 +1,10 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import * as authApi from '@/api/auth'
-import { setStoredToken } from '@/api/client'
+import { purgeAdminMeQueries } from '@/api/adminSessionQueries'
+import { setStoredToken, USE_MOCKS } from '@/api/client'
+import { useCartStore } from '@/store/cart'
+import { useWishlistStore } from '@/store/wishlist'
 import type { User } from '@/types'
 
 interface AuthState {
@@ -12,12 +15,13 @@ interface AuthState {
   login: (email: string, password: string) => Promise<boolean>
   register: (payload: authApi.RegisterPayload) => Promise<boolean>
   logout: () => void
+  setUser: (user: User) => void
   clearError: () => void
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: null,
       token: null,
       status: 'idle',
@@ -28,7 +32,14 @@ export const useAuthStore = create<AuthState>()(
         try {
           const { user, token } = await authApi.login({ email, password })
           setStoredToken(token)
+          purgeAdminMeQueries()
           set({ user, token, status: 'idle' })
+          if (!USE_MOCKS) {
+            const merged = await useCartStore.getState().mergeGuestIntoAccount()
+            if (!merged) {
+              await useCartStore.getState().hydrate()
+            }
+          }
           return true
         } catch {
           set({ status: 'idle', error: 'auth.invalid' })
@@ -41,7 +52,14 @@ export const useAuthStore = create<AuthState>()(
         try {
           const { user, token } = await authApi.register(payload)
           setStoredToken(token)
+          purgeAdminMeQueries()
           set({ user, token, status: 'idle' })
+          if (!USE_MOCKS) {
+            const merged = await useCartStore.getState().mergeGuestIntoAccount()
+            if (!merged) {
+              await useCartStore.getState().hydrate()
+            }
+          }
           return true
         } catch {
           set({ status: 'idle', error: 'auth.invalid' })
@@ -50,9 +68,20 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
+        const hadToken = Boolean(get().token)
         setStoredToken(null)
+        purgeAdminMeQueries()
         set({ user: null, token: null, error: null })
+        if (hadToken && !USE_MOCKS) {
+          void authApi.logoutSession().catch(() => undefined)
+        }
+        useWishlistStore.getState().clear()
+        if (!USE_MOCKS) {
+          void useCartStore.getState().resetForGuestSession()
+        }
       },
+
+      setUser: (user) => set({ user }),
 
       clearError: () => set({ error: null }),
     }),

@@ -14,6 +14,23 @@ class ProductIndexRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $merge = [];
+
+        foreach (['price_min', 'price_max'] as $field) {
+            $value = $this->input($field);
+
+            if ($value === '' || $value === null) {
+                $merge[$field] = null;
+            }
+        }
+
+        if ($merge !== []) {
+            $this->merge($merge);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -24,7 +41,12 @@ class ProductIndexRequest extends FormRequest
             'category' => ['nullable', 'string', 'max:160'],
             'brand' => ['nullable'],
             'price_min' => ['nullable', 'numeric', 'min:0'],
-            'price_max' => ['nullable', 'numeric', 'min:0', 'gte:price_min'],
+            'price_max' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                Rule::when($this->filled('price_min'), ['gte:price_min']),
+            ],
             'in_stock' => ['nullable', 'boolean'],
             'featured' => ['nullable', 'boolean'],
             'on_sale' => ['nullable', 'boolean'],

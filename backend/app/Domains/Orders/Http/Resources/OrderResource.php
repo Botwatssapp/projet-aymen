@@ -22,6 +22,8 @@ class OrderResource extends JsonResource
             'order_number' => $this->order_number,
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
+            'payment_status' => $this->paymentStatus()->value,
+            'payment_status_label' => $this->paymentStatus()->label(),
             'is_cancellable' => $this->isCancellable(),
             'currency' => $this->currency,
             'totals' => [

@@ -125,6 +125,13 @@ class StripeGateway implements PaymentGatewayInterface
             'reason' => $reason,
         ]);
 
-        return PaymentResult::captured('re_'.Str::lower(Str::random(24)), ['amount' => $amount]);
+        return new PaymentResult(
+            success: true,
+            status: Payment::STATUS_REFUNDED,
+            reference: 're_'.Str::lower(Str::random(24)),
+            message: 'Remboursement simulé (V1 — refunds PSP non vérifiés).',
+            raw: ['amount' => $amount],
+            simulated: true,
+        );
     }
 }

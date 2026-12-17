@@ -11,7 +11,7 @@ class ReviewPolicy
 {
     public function update(User $user, Review $review): bool
     {
-        return $review->user_id === $user->getKey() || $user->hasRole(['admin', 'manager']);
+        return $review->user_id === $user->getKey() || $user->isAdmin();
     }
 
     public function delete(User $user, Review $review): bool

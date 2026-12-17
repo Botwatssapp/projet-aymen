@@ -35,12 +35,13 @@ export function Cart() {
   const [promoInput, setPromoInput] = useState('')
 
   const onApplyPromo = () => {
-    const applied = applyPromo(promoInput)
-    pushToast({
-      tone: applied ? 'success' : 'error',
-      title: applied ? t('cart.promoApplied') : t('cart.promoInvalid'),
+    void applyPromo(promoInput).then((applied) => {
+      pushToast({
+        tone: applied ? 'success' : 'error',
+        title: applied ? t('cart.promoApplied') : t('cart.promoInvalid'),
+      })
+      if (applied) setPromoInput('')
     })
-    if (applied) setPromoInput('')
   }
 
   if (lines.length === 0) {

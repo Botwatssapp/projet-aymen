@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('account')->name('account.')->middleware('auth:sanctum')->group(function (): void {
     Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
 
+    Route::get('addresses/default', [AddressController::class, 'defaultAddress'])->name('addresses.default');
+    Route::patch('addresses/{uuid}/default', [AddressController::class, 'makeDefault'])->name('addresses.make-default');
     Route::apiResource('addresses', AddressController::class)
         ->only(['index', 'store', 'update', 'destroy'])
         ->parameters(['addresses' => 'uuid']);

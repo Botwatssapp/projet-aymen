@@ -109,7 +109,14 @@ class PayPalGateway implements PaymentGatewayInterface
 
         Log::info('paypal.refund.create', ['payment' => $payment->uuid, 'amount' => $amount]);
 
-        return PaymentResult::captured(strtoupper(Str::random(17)), ['amount' => $amount, 'reason' => $reason]);
+        return new PaymentResult(
+            success: true,
+            status: Payment::STATUS_REFUNDED,
+            reference: strtoupper(Str::random(17)),
+            message: 'Remboursement simulé (V1 — refunds PSP non vérifiés).',
+            raw: ['amount' => $amount, 'reason' => $reason],
+            simulated: true,
+        );
     }
 
     private function isSandbox(): bool

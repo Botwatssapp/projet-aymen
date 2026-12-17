@@ -28,7 +28,9 @@ class PermissionsSeeder extends Seeder
         'orders' => [
             'orders.view' => 'Consulter toutes les commandes',
             'orders.manage' => 'Modifier le statut des commandes',
+            'orders.manage_shipping' => 'Mettre à jour expédition et suivi',
             'orders.refund' => 'Rembourser une commande',
+            'orders.returns.manage' => 'Gérer les retours et inspections',
         ],
         'payments' => [
             'payments.view' => 'Consulter les paiements',
@@ -68,7 +70,7 @@ class PermissionsSeeder extends Seeder
     private const MANAGER_PERMISSIONS = [
         'catalog.view', 'catalog.manage', 'catalog.publish',
         'inventory.view', 'inventory.manage',
-        'orders.view', 'orders.manage',
+        'orders.view', 'orders.manage', 'orders.manage_shipping', 'orders.returns.manage', 'orders.refund',
         'payments.view',
         'shipping.view', 'shipping.manage',
         'reviews.moderate',

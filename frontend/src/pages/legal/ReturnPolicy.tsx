@@ -1,57 +1,64 @@
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { fetchStorefrontPolicies } from '@/api/storefrontPolicies'
+import { USE_MOCKS } from '@/api/client'
 import { LegalPage } from './LegalPage'
 import type { LegalSection } from './LegalPage'
 
-const SECTIONS: LegalSection[] = [
-  {
-    heading: 'Délai de rétractation',
-    paragraphs: [
-      'Vous disposez de 30 jours à compter de la réception pour nous retourner un produit qui ne vous convient pas.',
-    ],
-  },
-  {
-    heading: 'Conditions',
-    paragraphs: ['Pour être accepté, le retour doit respecter les conditions suivantes.'],
-    bullets: [
-      'Produit non entamé et non descellé.',
-      'Emballage d’origine conservé, y compris l’écrin des coffrets.',
-      'Référence de commande indiquée dans le colis.',
-    ],
-  },
-  {
-    heading: 'Comment procéder',
-    paragraphs: [
-      'Écrivez-nous à retours@aurous.ma en précisant votre référence. Nous vous transmettons une étiquette prépayée pour les retours depuis le Maroc, l’Europe et l’Amérique du Nord.',
-    ],
-  },
-  {
-    heading: 'Remboursement',
-    paragraphs: [
-      'Le remboursement est effectué sur le moyen de paiement d’origine dans les 5 à 10 jours ouvrés suivant la réception et le contrôle du colis.',
-      'Les frais de port initiaux sont remboursés en cas de produit endommagé ou d’erreur de notre part.',
-    ],
-  },
-  {
-    heading: 'Produit endommagé',
-    paragraphs: [
-      'Si votre colis arrive abîmé, envoyez-nous une photo dans les 48 heures : nous réexpédions immédiatement, sans retour préalable.',
-    ],
-  },
-  {
-    heading: 'Échanges',
-    paragraphs: [
-      'Nous procédons par remboursement puis nouvelle commande, afin de vous garantir la disponibilité du format souhaité.',
-    ],
-  },
-]
-
 export function ReturnPolicy() {
   const { t } = useTranslation()
+  const policiesQuery = useQuery({
+    queryKey: ['storefront', 'policies'],
+    queryFn: fetchStorefrontPolicies,
+    enabled: !USE_MOCKS,
+    staleTime: 60_000,
+  })
+
+  const operationalDays = policiesQuery.data?.returns.operational_window_days ?? 7
+  const operationalDescription =
+    policiesQuery.data?.returns.operational_window_description ??
+    `Demande de retour via votre compte : ${operationalDays} jours calendaires après la livraison enregistrée.`
+
+  const SECTIONS: LegalSection[] = [
+    {
+      heading: 'Fenêtre opérationnelle (compte client)',
+      paragraphs: [operationalDescription],
+    },
+    {
+      heading: 'Garantie commerciale et droits légaux',
+      paragraphs: [
+        'Les mentions « 30 jours » figurant historiquement sur certaines pages marketing relèvent d’une garantie commerciale distincte de la procédure de retour en ligne.',
+        'Toute harmonisation définitive des textes publics requiert une validation juridique (statut : LEGAL_APPROVAL_REQUIRED). Cette page ne retire ni ne modifie vos droits statutaires applicables.',
+      ],
+    },
+    {
+      heading: 'Conditions',
+      paragraphs: ['Pour être accepté, le retour doit respecter les conditions suivantes.'],
+      bullets: [
+        'Produit non entamé et non descellé.',
+        'Emballage d’origine conservé, y compris l’écrin des coffrets.',
+        'Référence de commande indiquée dans le colis.',
+      ],
+    },
+    {
+      heading: 'Comment procéder',
+      paragraphs: [
+        'Connectez-vous à votre compte client pour ouvrir une demande de retour couvrant la commande en totalité, ou écrivez-nous à retours@aurous.ma.',
+      ],
+    },
+    {
+      heading: 'Remboursement',
+      paragraphs: [
+        'Le remboursement intégral, lorsqu’il est éligible, intervient après réception, inspection et validation — sur le moyen de paiement d’origine.',
+      ],
+    },
+  ]
+
   return (
     <LegalPage
       title={t('pages.returnPolicy')}
-      intro="Un retour simple, gratuit sous 30 jours, sur l’ensemble des collections."
-      updatedAt="Dernière mise à jour : 1er février 2025"
+      intro="Retours AUROUS : procédure en ligne et garanties commerciales clairement distinguées."
+      updatedAt="Dernière mise à jour technique : 16 décembre 2025"
       sections={SECTIONS}
     />
   )

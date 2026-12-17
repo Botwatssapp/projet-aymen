@@ -78,14 +78,19 @@ export interface WishlistEntry {
 export interface Address {
   id: string
   label: string
+  firstName: string
+  lastName: string
   fullName: string
   line1: string
   line2?: string
   city: string
+  region?: string
   postalCode: string
   country: string
+  countryCode: string
   phone: string
   isDefault: boolean
+  company?: string
 }
 
 export interface User {
@@ -97,25 +102,36 @@ export interface User {
   loyaltyPoints: number
   tier: string
   createdAt: string
-  role: 'customer' | 'admin'
+  role: 'customer' | 'admin' | 'manager'
 }
 
 export type OrderStatus =
   | 'pending'
+  | 'payment_pending'
+  | 'paid'
   | 'processing'
   | 'shipped'
   | 'delivered'
   | 'cancelled'
   | 'refunded'
+  | 'payment_failed'
+
+export type PaymentStatusKey = 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded'
 
 export interface OrderLine {
+  id?: string
   productId: string
+  productSlug?: string
   name: string
   variantLabel: string
   quantity: number
+  /** Prix unitaire snapshot (alias `unitPrice`). */
   price: number
+  unitPrice: number
+  lineTotal: number
   vessel: VesselKind
   hue: number
+  sku?: string
 }
 
 export interface OrderEvent {
@@ -130,11 +146,19 @@ export interface Order {
   reference: string
   date: string
   status: OrderStatus
+  statusLabel?: string
+  paymentStatus?: PaymentStatusKey
+  paymentStatusLabel?: string
+  isCancellable?: boolean
   lines: OrderLine[]
   subtotal: number
+  discount?: number
   shipping: number
   taxes: number
   total: number
+  currency?: string
+  couponCode?: string | null
+  customerNote?: string | null
   address: Address
   paymentMethod: string
   timeline: OrderEvent[]

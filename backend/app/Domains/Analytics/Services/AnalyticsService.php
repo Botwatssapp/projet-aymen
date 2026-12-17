@@ -27,9 +27,36 @@ class AnalyticsService
             // IP anonymisée : dernier octet masqué (RGPD).
             'ip_address' => $this->anonymizeIp($request->ip()),
             'user_agent' => substr((string) $request->userAgent(), 0, 255),
-            'properties' => $data['properties'] ?? null,
+            'properties' => $this->sanitizeProperties($data['properties'] ?? null),
             'occurred_at' => $data['occurred_at'] ?? now(),
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $properties
+     * @return array<string, string>|null
+     */
+    private function sanitizeProperties(?array $properties): ?array
+    {
+        if ($properties === null || $properties === []) {
+            return null;
+        }
+
+        $maxLen = (int) config('aurous.analytics.max_property_length', 500);
+        $clean = [];
+
+        foreach ($properties as $key => $value) {
+            if (! is_string($key) || strlen($key) > 64) {
+                continue;
+            }
+
+            if (is_scalar($value) || $value === null) {
+                $stringValue = substr((string) $value, 0, $maxLen);
+                $clean[$key] = $stringValue;
+            }
+        }
+
+        return $clean === [] ? null : $clean;
     }
 
     private function anonymizeIp(?string $ip): ?string

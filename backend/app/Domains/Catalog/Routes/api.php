@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::name('catalog.')->group(function (): void {
     Route::get('products', [ProductController::class, 'index'])->name('products.index');
+    Route::get('products/featured', [ProductController::class, 'featured'])->name('products.featured');
     Route::get('products/filters', [ProductController::class, 'filters'])->name('products.filters');
+    Route::get('products/{slug}/related', [ProductController::class, 'related'])->name('products.related');
     Route::get('products/{slug}', [ProductController::class, 'show'])->name('products.show');
 
     Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');

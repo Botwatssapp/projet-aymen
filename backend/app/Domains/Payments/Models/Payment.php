@@ -22,6 +22,12 @@ class Payment extends Model
 
     public const STATUS_FAILED = 'failed';
 
+    public const STATUS_REFUNDED = 'refunded';
+
+    public const STATUS_CANCELLED = 'cancelled';
+
+    public const STATUS_PARTIALLY_REFUNDED = 'partially_refunded';
+
     protected $fillable = [
         'order_id',
         'payment_method_id',

@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FiSearch, FiX } from 'react-icons/fi'
+import { fetchProducts } from '@/api/products'
+import { USE_MOCKS } from '@/api/client'
 import { ProductImage } from '@/components/ui/ProductImage'
 import { Price } from '@/components/ui/Price'
-import { products } from '@/data/products'
+import { LoadingSpinner } from '@/components/ui/Feedback'
+import { products as mockProducts } from '@/data/products'
 import { useEscapeKey, useLockBodyScroll } from '@/hooks/useUi'
 import { useUiStore } from '@/store/ui'
+import type { Product } from '@/types'
 
 /** Inline search field used in the boutique toolbar. */
 export function SearchField({
@@ -54,15 +59,28 @@ export function SearchOverlay() {
     }
   }, [open])
 
-  const results = useMemo(() => {
-    const query = term.trim().toLowerCase()
+  const query = term.trim()
+  const searchEnabled = !USE_MOCKS && query.length >= 2
+
+  const { data: apiResults, isFetching: isSearching } = useQuery({
+    queryKey: ['search-overlay', query],
+    queryFn: () => fetchProducts({ search: query, pageSize: 5 }),
+    enabled: searchEnabled,
+    staleTime: 20_000,
+  })
+
+  const results: Product[] = useMemo(() => {
     if (query.length < 2) return []
-    return products
+    if (!USE_MOCKS) {
+      return apiResults?.items ?? []
+    }
+    const lowered = query.toLowerCase()
+    return mockProducts
       .filter((product) =>
-        `${product.name} ${product.tagline} ${product.collection}`.toLowerCase().includes(query),
+        `${product.name} ${product.tagline} ${product.collection}`.toLowerCase().includes(lowered),
       )
       .slice(0, 5)
-  }, [term])
+  }, [apiResults?.items, query])
 
   if (!open) return null
 
@@ -98,6 +116,11 @@ export function SearchOverlay() {
           </div>
 
           <ul className="mt-6 space-y-2">
+            {searchEnabled && isSearching && results.length === 0 && (
+              <li className="flex justify-center py-8">
+                <LoadingSpinner label={t('common.loading')} className="text-muted" />
+              </li>
+            )}
             {results.map((product) => (
               <li key={product.id}>
                 <button

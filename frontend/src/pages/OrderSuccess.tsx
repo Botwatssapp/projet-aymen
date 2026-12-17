@@ -19,8 +19,17 @@ export function OrderSuccess() {
         <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-gold-deep">
           <FiCheck size={26} aria-hidden="true" />
         </span>
-        <h1 className="mt-7 font-display text-4xl md:text-5xl">{t('order.successTitle')}</h1>
-        <p className="mt-4 text-sm text-muted">{t('order.successBody')}</p>
+        <h1 className="mt-7 font-display text-4xl md:text-5xl">
+          {order?.paymentStatus === 'unpaid' ? t('order.successTitleUnpaid') : t('order.successTitle')}
+        </h1>
+        <p className="mt-4 text-sm text-muted">
+          {order?.paymentStatus === 'unpaid' ? t('order.successBodyUnpaid') : t('order.successBody')}
+        </p>
+        {order?.paymentStatus === 'unpaid' && (
+          <p className="mt-3 rounded-md border border-amber/40 bg-amber/8 px-4 py-3 text-sm text-dark-brown">
+            {t('checkout.paymentPendingNotice')}
+          </p>
+        )}
 
         {order && (
           <p className="mt-6 inline-flex items-center gap-3 rounded-full border border-line bg-white px-5 py-2.5 text-xs uppercase tracking-[0.16em]">
@@ -93,10 +102,10 @@ export function OrderSuccess() {
 
       <div className="mt-10 flex flex-wrap justify-center gap-4">
         <Link
-          to={order ? `/suivi-commande?ref=${order.reference}` : '/suivi-commande'}
+          to={order ? `/compte/commandes/${order.id}` : '/compte/commandes'}
           className={buttonStyles('primary', 'lg')}
         >
-          {t('order.trackOrder')}
+          {t('account.orderDetails')}
         </Link>
         <Link to="/boutique" className={buttonStyles('outline', 'lg')}>
           {t('order.continueShopping')}

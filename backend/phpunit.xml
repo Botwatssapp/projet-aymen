@@ -29,5 +29,9 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="AUROUS_ADMIN_EMAIL" value="admin@aurous.test"/>
+        <env name="AUROUS_ADMIN_PASSWORD" value="SecretAdmin123!"/>
+        <env name="AUROUS_DEMO_CLIENT_EMAIL" value="client@aurous.test"/>
+        <env name="AUROUS_DEMO_CLIENT_PASSWORD" value="SecretClient123!"/>
     </php>
 </phpunit>

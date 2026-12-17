@@ -27,13 +27,18 @@ export function ProductCard({ product, className, showRating = false }: ProductC
     product.variants.find((variant) => variant.price === product.price) ?? product.variants[0]
 
   const quickAdd = () => {
-    addLine(product, defaultVariant, 1)
-    pushToast({
-      tone: 'success',
-      title: t('product.addedToCart'),
-      description: `${product.name} — ${defaultVariant.label}`,
-    })
-    openCartDrawer()
+    void addLine(product, defaultVariant, 1)
+      .then(() => {
+        pushToast({
+          tone: 'success',
+          title: t('product.addedToCart'),
+          description: `${product.name} — ${defaultVariant.label}`,
+        })
+        openCartDrawer()
+      })
+      .catch(() => {
+        pushToast({ tone: 'error', title: t('common.error') })
+      })
   }
 
   return (

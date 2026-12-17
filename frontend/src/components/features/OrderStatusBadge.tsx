@@ -5,16 +5,26 @@ import type { OrderStatus } from '@/types'
 
 const tones: Record<OrderStatus, BadgeTone> = {
   pending: 'outline',
+  payment_pending: 'info',
+  paid: 'success',
   processing: 'info',
   shipped: 'gold',
   delivered: 'success',
   cancelled: 'danger',
   refunded: 'sand',
+  payment_failed: 'danger',
 }
 
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+interface OrderStatusBadgeProps {
+  status: OrderStatus
+  label?: string
+}
+
+export function OrderStatusBadge({ status, label }: OrderStatusBadgeProps) {
   const { t } = useTranslation()
-  return <Badge tone={tones[status]}>{t(`order.status.${status}`)}</Badge>
+  const text = label ?? t(`order.status.${status}`, { defaultValue: status })
+  const tone = tones[status] ?? 'outline'
+  return <Badge tone={tone}>{text}</Badge>
 }
 
 export default OrderStatusBadge

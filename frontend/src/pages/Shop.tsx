@@ -39,7 +39,10 @@ export function Shop() {
   const skinType = searchParams.get('peau') as SkinType | null
   const search = searchParams.get('q') ?? ''
   const sort = (searchParams.get('tri') as ProductSort | null) ?? 'featured'
-  const maxPrice = Number(searchParams.get('max') ?? PRICE_BOUNDS.max)
+  const maxPriceSlider = Number(searchParams.get('max') ?? PRICE_BOUNDS.max)
+  const priceFilterMax = searchParams.has('max')
+    ? Number(searchParams.get('max'))
+    : undefined
   const page = Number(searchParams.get('page') ?? 1)
 
   const query = useMemo(
@@ -47,12 +50,12 @@ export function Shop() {
       search,
       categories: category ? [category] : [],
       skinTypes: skinType && skinType !== 'all' ? [skinType] : [],
-      maxPrice,
+      maxPrice: priceFilterMax,
       sort,
       page,
       pageSize: PAGE_SIZE,
     }),
-    [search, category, skinType, maxPrice, sort, page],
+    [search, category, skinType, priceFilterMax, sort, page],
   )
 
   const { data, isLoading, isError, refetch } = useProducts(query)
@@ -120,14 +123,14 @@ export function Shop() {
           min={PRICE_BOUNDS.min}
           max={PRICE_BOUNDS.max}
           step={50}
-          value={maxPrice}
+          value={maxPriceSlider}
           onChange={(event) => update({ max: event.target.value })}
           aria-label={t('shop.priceRange')}
           className="w-full accent-[#D4A437]"
         />
         <div className="mt-2 flex justify-between text-[10px] uppercase tracking-[0.12em] text-muted">
           <span>{price(PRICE_BOUNDS.min)}</span>
-          <span>{price(maxPrice)}</span>
+          <span>{price(maxPriceSlider)}</span>
         </div>
       </fieldset>
 

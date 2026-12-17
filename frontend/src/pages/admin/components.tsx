@@ -49,11 +49,14 @@ export function AdminHeading({
 
 const STATUS_STYLES: Record<OrderStatus, string> = {
   pending: 'bg-white/8 text-[#e7dccb]/70',
+  payment_pending: 'bg-[#c97b2a]/12 text-[#e2a05c]',
+  paid: 'bg-[#4f7a52]/20 text-[#8dc194]',
   processing: 'bg-[#c97b2a]/18 text-[#e2a05c]',
   shipped: 'bg-[#4f7a52]/20 text-[#8dc194]',
   delivered: 'bg-[#d4a437]/18 text-gold',
   cancelled: 'bg-[#b0452f]/18 text-[#e08b76]',
   refunded: 'bg-white/8 text-[#e7dccb]/60',
+  payment_failed: 'bg-[#b0452f]/18 text-[#e08b76]',
 }
 
 export function AdminStatus({ status }: { status: OrderStatus }) {

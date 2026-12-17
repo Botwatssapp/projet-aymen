@@ -1,5 +1,8 @@
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { ApiClientError } from '@/api/errors'
+import { updateProfile } from '@/api/profile'
+import { USE_MOCKS } from '@/api/client'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
@@ -20,6 +23,7 @@ interface ProfileForm {
 export function Profile() {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
+  const setUser = useAuthStore((state) => state.setUser)
   const language = useUiStore((state) => state.language)
   const setLanguage = useUiStore((state) => state.setLanguage)
   const pushToast = useUiStore((state) => state.pushToast)
@@ -38,9 +42,27 @@ export function Profile() {
     },
   })
 
-  const onSubmit = handleSubmit((values) => {
+  const onSubmit = handleSubmit(async (values) => {
     setLanguage(values.language)
-    pushToast({ tone: 'success', title: t('common.save') })
+
+    if (USE_MOCKS) {
+      pushToast({ tone: 'success', title: t('common.save') })
+      return
+    }
+
+    try {
+      const updated = await updateProfile({
+        first_name: values.firstName,
+        last_name: values.lastName,
+        phone: values.phone || undefined,
+        locale: values.language,
+      })
+      setUser(updated)
+      pushToast({ tone: 'success', title: t('common.save') })
+    } catch (error) {
+      const message = error instanceof ApiClientError ? error.message : t('errors.serverTitle')
+      pushToast({ tone: 'error', title: message })
+    }
   })
 
   return (

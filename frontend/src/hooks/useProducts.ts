@@ -15,7 +15,7 @@ export const productKeys = {
   detail: (slug: string) => ['products', 'detail', slug] as const,
   featured: (limit: number) => ['products', 'featured', limit] as const,
   related: (slug: string) => ['products', 'related', slug] as const,
-  reviews: (productId: string) => ['products', 'reviews', productId] as const,
+  reviews: (slug: string) => ['products', 'reviews', slug] as const,
 }
 
 export function useProducts(query: ProductQuery): UseQueryResult<Paginated<Product>> {
@@ -49,10 +49,13 @@ export function useRelatedProducts(slug: string | undefined, limit = 4): UseQuer
   })
 }
 
-export function useProductReviews(productId: string | undefined): UseQueryResult<Review[]> {
+export function useProductReviews(
+  slug: string | undefined,
+  productName?: string,
+): UseQueryResult<Review[]> {
   return useQuery({
-    queryKey: productKeys.reviews(productId ?? ''),
-    queryFn: () => fetchProductReviews(productId as string),
-    enabled: Boolean(productId),
+    queryKey: productKeys.reviews(slug ?? ''),
+    queryFn: () => fetchProductReviews(slug as string, productName),
+    enabled: Boolean(slug),
   })
 }

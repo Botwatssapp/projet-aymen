@@ -65,6 +65,9 @@ class InventoryService
         });
     }
 
+    /**
+     * Libération agrégat legacy — ne pas utiliser pour les commandes (préférer releaseForOrderReference).
+     */
     public function release(ProductVariant $variant, int $quantity, string $referenceType, ?int $referenceId = null): void
     {
         DB::transaction(function () use ($variant, $quantity, $referenceType, $referenceId): void {
@@ -73,6 +76,69 @@ class InventoryService
 
             $this->log($variant, StockMovement::TYPE_RELEASE, $quantity, $inventory->fresh(), $referenceType, $referenceId);
         });
+    }
+
+    /**
+     * Quota encore libérable pour une commande × variante (journal stock_movements).
+     * Réservations − libérations − sorties définitives (commit / type out).
+     */
+    public function reservedOutstandingForOrderVariant(
+        int $orderId,
+        int $productVariantId,
+        string $referenceType,
+    ): int {
+        $base = fn () => StockMovement::query()
+            ->where('reference_type', $referenceType)
+            ->where('reference_id', $orderId)
+            ->where('product_variant_id', $productVariantId);
+
+        $reserved = (int) (clone $base())
+            ->where('type', StockMovement::TYPE_RESERVATION)
+            ->sum(DB::raw('ABS(quantity)'));
+
+        $released = (int) (clone $base())
+            ->where('type', StockMovement::TYPE_RELEASE)
+            ->sum('quantity');
+
+        $consumed = (int) (clone $base())
+            ->where('type', StockMovement::TYPE_OUT)
+            ->sum(DB::raw('ABS(quantity)'));
+
+        return max(0, $reserved - $released - $consumed);
+    }
+
+    /**
+     * Libère au plus le quota restant de la commande (idempotent). Retourne le delta effectif.
+     * À appeler depuis une transaction englobante ; verrouille l'inventaire de la variante.
+     */
+    public function releaseForOrderReference(
+        ProductVariant $variant,
+        int $requestedQuantity,
+        string $referenceType,
+        int $referenceId,
+    ): int {
+        $inventory = $this->lockedInventory($variant);
+
+        $outstanding = $this->reservedOutstandingForOrderVariant($referenceId, $variant->getKey(), $referenceType);
+
+        $delta = min($requestedQuantity, $outstanding);
+
+        if ($delta <= 0) {
+            return 0;
+        }
+
+        $inventory->decrement('reserved', $delta);
+
+        $this->log(
+            $variant,
+            StockMovement::TYPE_RELEASE,
+            $delta,
+            $inventory->fresh(),
+            $referenceType,
+            $referenceId,
+        );
+
+        return $delta;
     }
 
     /**
@@ -96,6 +162,14 @@ class InventoryService
     {
         return DB::transaction(function () use ($variant, $delta, $reason, $userId): Inventory {
             $inventory = $this->lockedInventory($variant);
+            $nextQuantity = (int) $inventory->quantity + $delta;
+            if ($nextQuantity < 0) {
+                throw new \App\Support\Exceptions\DomainException(
+                    'Ajustement refusé : le stock physique ne peut pas devenir négatif.',
+                    422,
+                    'INVENTORY_NEGATIVE_QUANTITY',
+                );
+            }
             $inventory->increment('quantity', $delta);
 
             $fresh = $inventory->fresh();

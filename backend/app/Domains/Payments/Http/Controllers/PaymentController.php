@@ -8,6 +8,7 @@ use App\Domains\Orders\Models\Order;
 use App\Domains\Payments\Http\Requests\InitiatePaymentRequest;
 use App\Domains\Payments\Http\Resources\PaymentMethodResource;
 use App\Domains\Payments\Models\PaymentMethod;
+use App\Domains\Payments\Services\PaymentGatewayManager;
 use App\Domains\Payments\Services\PaymentService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -15,11 +16,24 @@ use Illuminate\Http\Request;
 
 class PaymentController
 {
-    public function __construct(private readonly PaymentService $payments) {}
+    public function __construct(
+        private readonly PaymentService $payments,
+        private readonly PaymentGatewayManager $gateways,
+    ) {}
 
     public function methods(): JsonResponse
     {
-        $methods = PaymentMethod::active()->orderBy('position')->get();
+        if (! config('payments.online_checkout_enabled')) {
+            return ApiResponse::success([]);
+        }
+
+        $configuredGateways = $this->gateways->available();
+
+        $methods = PaymentMethod::active()
+            ->orderBy('position')
+            ->get()
+            ->filter(fn (PaymentMethod $method): bool => in_array(strtolower((string) $method->gateway), $configuredGateways, true))
+            ->values();
 
         return ApiResponse::success(PaymentMethodResource::collection($methods));
     }

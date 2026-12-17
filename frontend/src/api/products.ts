@@ -1,4 +1,14 @@
 import { apiClient, USE_MOCKS } from './client'
+import { apiGet, apiGetPaginated } from './http'
+import {
+  buildProductListParams,
+  mapDetailProduct,
+  mapListProduct,
+  mapReview,
+  type ApiDetailProduct,
+  type ApiListProduct,
+  type ApiReview,
+} from './productMapper'
 import { products as mockProducts } from '@/data/products'
 import { reviews as mockReviews } from '@/data/testimonials'
 import { sleep } from '@/lib/utils'
@@ -66,8 +76,29 @@ export async function fetchProducts(query: ProductQuery = {}): Promise<Paginated
     await sleep(MOCK_LATENCY)
     return applyQuery(mockProducts, query)
   }
-  const { data } = await apiClient.get<Paginated<Product>>('/products', { params: query })
-  return data
+
+  const params = buildProductListParams(query)
+  const { items, meta } = await apiGetPaginated<ApiListProduct>('/products', { params })
+
+  let mapped = items.map(mapListProduct)
+
+  if (query.skinTypes?.length) {
+    mapped = mapped.filter((product) =>
+      query.skinTypes!.some((skin) => product.skinTypes.includes(skin)),
+    )
+  }
+
+  const total = meta.total ?? mapped.length
+  const pageSize = meta.per_page ?? (query.pageSize ?? 6)
+  const lastPage = meta.last_page ?? Math.max(Math.ceil(total / pageSize), 1)
+
+  return {
+    items: mapped,
+    page: meta.current_page ?? query.page ?? 1,
+    pageSize,
+    total,
+    totalPages: lastPage,
+  }
 }
 
 export async function fetchProductBySlug(slug: string): Promise<Product> {
@@ -77,8 +108,9 @@ export async function fetchProductBySlug(slug: string): Promise<Product> {
     if (!product) throw new Error(`Product not found: ${slug}`)
     return product
   }
-  const { data } = await apiClient.get<Product>(`/products/${slug}`)
-  return data
+
+  const data = await apiGet<ApiDetailProduct>(`/products/${slug}`)
+  return mapDetailProduct(data)
 }
 
 export async function fetchFeaturedProducts(limit = 3): Promise<Product[]> {
@@ -86,8 +118,9 @@ export async function fetchFeaturedProducts(limit = 3): Promise<Product[]> {
     await sleep(MOCK_LATENCY)
     return mockProducts.filter((product) => product.isBestSeller).slice(0, limit)
   }
-  const { data } = await apiClient.get<Product[]>('/products/featured', { params: { limit } })
-  return data
+
+  const data = await apiGet<ApiListProduct[]>('/products/featured', { params: { limit } })
+  return data.map(mapListProduct)
 }
 
 export async function fetchRelatedProducts(slug: string, limit = 4): Promise<Product[]> {
@@ -96,21 +129,26 @@ export async function fetchRelatedProducts(slug: string, limit = 4): Promise<Pro
     const current = mockProducts.find((entry) => entry.slug === slug)
     const pool = mockProducts.filter((entry) => entry.slug !== slug)
     const sameCategory = pool.filter((entry) => entry.category === current?.category)
-    return [...sameCategory, ...pool.filter((entry) => entry.category !== current?.category)].slice(
-      0,
-      limit,
-    )
+    return [...sameCategory, ...pool.filter((entry) => entry.category !== current?.category)].slice(0, limit)
   }
-  const { data } = await apiClient.get<Product[]>(`/products/${slug}/related`, { params: { limit } })
-  return data
+
+  const data = await apiGet<ApiListProduct[]>(`/products/${slug}/related`, { params: { limit } })
+  return data.map(mapListProduct)
 }
 
-export async function fetchProductReviews(productId: string): Promise<Review[]> {
+export async function fetchProductReviews(productSlug: string, productName?: string): Promise<Review[]> {
   if (USE_MOCKS) {
     await sleep(MOCK_LATENCY)
-    const matching = mockReviews.filter((review) => review.productId === productId)
+    const matching = mockReviews.filter((review) => review.productId === productSlug)
     return matching.length ? matching : mockReviews.slice(0, 3)
   }
-  const { data } = await apiClient.get<Review[]>(`/products/${productId}/reviews`)
-  return data
+
+  const { data } = await apiClient.get<{ success: boolean; data: ApiReview[]; meta?: unknown }>(
+    `/products/${productSlug}/reviews`,
+    { params: { per_page: 20 } },
+  )
+
+  const rows = data.success ? data.data : []
+  const name = productName ?? productSlug
+  return rows.map((row) => mapReview(productSlug, name, row))
 }

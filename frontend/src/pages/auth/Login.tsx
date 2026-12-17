@@ -1,10 +1,21 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
+import {
+  captureInitialPostLoginPath,
+  extractLoginRedirectStateFrom,
+  type PostLoginDestinationContext,
+} from '@/lib/authRedirect'
+import {
+  resolveAuthenticatedPostLoginRoute,
+  resolveIntendedDeepLink,
+  resolveStaffBackofficeAccess,
+} from '@/lib/postLoginRouting'
 
 interface LoginForm {
   email: string
@@ -15,10 +26,27 @@ interface LoginForm {
 export function Login() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
   const login = useAuthStore((state) => state.login)
   const status = useAuthStore((state) => state.status)
   const error = useAuthStore((state) => state.error)
   const pushToast = useUiStore((state) => state.pushToast)
+
+  const preservedDestination = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (preservedDestination.current !== null) {
+      return
+    }
+    const captured = captureInitialPostLoginPath(
+      searchParams.get('redirect'),
+      extractLoginRedirectStateFrom(location.state),
+    )
+    if (captured) {
+      preservedDestination.current = captured
+    }
+  }, [searchParams, location.state])
 
   const {
     register,
@@ -30,7 +58,16 @@ export function Login() {
     const ok = await login(values.email, values.password)
     if (ok) {
       pushToast({ tone: 'success', title: t('auth.loginTitle') })
-      navigate('/compte')
+      const contextual: PostLoginDestinationContext = {
+        redirectParam: searchParams.get('redirect'),
+        stateFrom: location.state,
+        windowSearch: window.location.search,
+        historyState: window.history.state,
+      }
+      const user = useAuthStore.getState().user
+      const canAccessBackoffice = await resolveStaffBackofficeAccess(user)
+      const deepLink = resolveIntendedDeepLink(preservedDestination.current, contextual)
+      navigate(resolveAuthenticatedPostLoginRoute(canAccessBackoffice, deepLink))
     }
   })
 

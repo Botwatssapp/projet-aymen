@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthService
 {
@@ -44,7 +45,7 @@ class AuthService
             $customerRole = Role::where('slug', Role::CUSTOMER)->first();
 
             if ($customerRole !== null) {
-                $user->assignRole($customerRole);
+                $user->roles()->sync([$customerRole->getKey()]);
             }
 
             return $user;
@@ -53,8 +54,8 @@ class AuthService
         event(new Registered($user));
 
         // Le panier invité suit l'utilisateur après inscription.
-        if ($guestCartToken !== null) {
-            $this->carts->attachGuestCartToUser($guestCartToken, $user);
+        if ($guestCartToken !== null && trim($guestCartToken) !== '') {
+            $this->carts->mergeGuestCartForUser($user, $guestCartToken);
         }
 
         return [
@@ -84,8 +85,8 @@ class AuthService
 
         $user->forceFill(['last_login_at' => now()])->save();
 
-        if ($guestCartToken !== null) {
-            $this->carts->attachGuestCartToUser($guestCartToken, $user);
+        if ($guestCartToken !== null && trim($guestCartToken) !== '') {
+            $this->carts->mergeGuestCartForUser($user, $guestCartToken);
         }
 
         return [
@@ -94,7 +95,7 @@ class AuthService
         ];
     }
 
-    public function logout(User $user, bool $allDevices = false): void
+    public function logout(User $user, bool $allDevices = false, ?string $bearerToken = null): void
     {
         if ($allDevices) {
             $user->tokens()->delete();
@@ -106,6 +107,16 @@ class AuthService
 
         if ($token !== null && method_exists($token, 'delete')) {
             $token->delete();
+
+            return;
+        }
+
+        if ($bearerToken !== null && trim($bearerToken) !== '') {
+            $accessToken = PersonalAccessToken::findToken($bearerToken);
+
+            if ($accessToken !== null && (int) $accessToken->tokenable_id === (int) $user->getKey()) {
+                $accessToken->delete();
+            }
         }
     }
 

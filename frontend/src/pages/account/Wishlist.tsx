@@ -6,6 +6,8 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/Feedback'
 import { Price } from '@/components/ui/Price'
 import { ProductImage } from '@/components/ui/ProductImage'
+import { fetchProductBySlug } from '@/api/products'
+import { USE_MOCKS } from '@/api/client'
 import { findProductById } from '@/data/products'
 import { useCartStore } from '@/store/cart'
 import { useUiStore } from '@/store/ui'
@@ -18,14 +20,16 @@ export function Wishlist() {
   const addLine = useCartStore((state) => state.addLine)
   const openCartDrawer = useUiStore((state) => state.openCartDrawer)
 
-  const moveToCart = (productId: string) => {
-    const product = findProductById(productId)
-    if (!product) return
-    const variant =
-      product.variants.find((entry) => entry.price === product.price) ?? product.variants[0]
-    addLine(product, variant, 1)
-    remove(productId)
-    openCartDrawer()
+  const moveToCart = (productId: string, slug: string) => {
+    void (async () => {
+      const product = USE_MOCKS ? findProductById(productId) : await fetchProductBySlug(slug)
+      if (!product) return
+      const variant =
+        product.variants.find((entry) => entry.price === product.price) ?? product.variants[0]
+      await addLine(product, variant, 1)
+      await remove(productId)
+      openCartDrawer()
+    })()
   }
 
   return (
@@ -59,7 +63,7 @@ export function Wishlist() {
                 </Link>
                 <Price amount={entry.price} className="mt-2 block" />
                 <div className="mt-4 flex items-center gap-2">
-                  <Button size="sm" onClick={() => moveToCart(entry.productId)} className="flex-1">
+                  <Button size="sm" onClick={() => moveToCart(entry.productId, entry.slug)} className="flex-1">
                     {t('common.addToCart')}
                   </Button>
                   <button

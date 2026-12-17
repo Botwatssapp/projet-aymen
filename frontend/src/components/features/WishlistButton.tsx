@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { FiHeart } from 'react-icons/fi'
+import { USE_MOCKS } from '@/api/client'
+import { useAuthStore } from '@/store/auth'
 import { useUiStore } from '@/store/ui'
 import { useWishlistStore } from '@/store/wishlist'
 import { cn } from '@/lib/utils'
@@ -16,15 +18,26 @@ export function WishlistButton({ product, className, size = 16 }: WishlistButton
   const entries = useWishlistStore((state) => state.entries)
   const toggle = useWishlistStore((state) => state.toggle)
   const pushToast = useUiStore((state) => state.pushToast)
+  const token = useAuthStore((state) => state.token)
 
   const active = entries.some((entry) => entry.productId === product.id)
 
   const onClick = () => {
-    const added = toggle(product)
-    pushToast({
-      tone: 'success',
-      title: added ? t('common.addToWishlist') : t('common.removeFromWishlist'),
-      description: product.name,
+    if (!USE_MOCKS && !token) {
+      pushToast({
+        tone: 'error',
+        title: t('auth.login'),
+        description: t('account.wishlist'),
+      })
+      return
+    }
+
+    void toggle(product).then((added) => {
+      pushToast({
+        tone: 'success',
+        title: added ? t('common.addToWishlist') : t('common.removeFromWishlist'),
+        description: product.name,
+      })
     })
   }
 

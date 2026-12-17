@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\StorefrontPolicyController;
 use App\Support\Http\Controllers\HealthController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/health', HealthController::class)->name('health');
+Route::get('/storefront/policies', StorefrontPolicyController::class)->name('storefront.policies');
 
 Route::get('/', fn () => \App\Support\ApiResponse::success([
     'name' => config('app.name'),

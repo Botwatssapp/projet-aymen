@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { USE_MOCKS } from '@/api/client'
+import { EmptyState } from '@/components/ui/Feedback'
 import { AdminHeading, AdminPanel, AdminTable } from './components'
 import { initialsOf } from '@/lib/utils'
 
@@ -22,6 +24,16 @@ const CUSTOMERS: CustomerRow[] = [
 
 export function AdminCustomers() {
   const { t } = useTranslation()
+
+  if (!USE_MOCKS) {
+    return (
+      <EmptyState
+        title={t('admin.customersApiUnavailable')}
+        description={t('admin.dashboardRequiresApiBody')}
+        className="border-white/10 bg-[#211814] text-[#e7dccb]"
+      />
+    )
+  }
 
   return (
     <>

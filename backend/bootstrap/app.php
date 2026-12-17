@@ -1,7 +1,9 @@
 <?php
 
+use App\Domains\Auth\Http\Middleware\EnsureUserCanAccessBackoffice;
 use App\Domains\Auth\Http\Middleware\EnsureUserHasPermission;
 use App\Domains\Auth\Http\Middleware\EnsureUserHasRole;
+use App\Domains\Auth\Http\Middleware\EnsureUserIsAdmin;
 use App\Support\Exceptions\ApiExceptionHandler;
 use App\Support\Http\Middleware\CorrelationId;
 use App\Support\Http\Middleware\ForceJsonResponse;
@@ -29,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
             'permission' => EnsureUserHasPermission::class,
+            'admin' => EnsureUserIsAdmin::class,
+            'admin.panel' => EnsureUserCanAccessBackoffice::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

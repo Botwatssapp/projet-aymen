@@ -6,6 +6,8 @@ import { AccountLayout } from '@/layouts/AccountLayout'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { StoreLayout } from '@/layouts/StoreLayout'
+import { AccountGuard } from '@/components/auth/AccountGuard'
+import { AdminGuard } from '@/components/auth/AdminGuard'
 
 const Home = lazy(() => import('@/pages/Home'))
 const Shop = lazy(() => import('@/pages/Shop'))
@@ -39,6 +41,7 @@ const Profile = lazy(() => import('@/pages/account/Profile'))
 const Addresses = lazy(() => import('@/pages/account/Addresses'))
 const Orders = lazy(() => import('@/pages/account/Orders'))
 const OrderDetails = lazy(() => import('@/pages/account/OrderDetails'))
+const ReturnsHistory = lazy(() => import('@/pages/account/ReturnsHistory'))
 const Wishlist = lazy(() => import('@/pages/account/Wishlist'))
 const MyReviews = lazy(() => import('@/pages/account/Reviews'))
 
@@ -47,6 +50,8 @@ const AdminProducts = lazy(() => import('@/pages/admin/AdminProducts'))
 const AdminOrders = lazy(() => import('@/pages/admin/AdminOrders'))
 const AdminCustomers = lazy(() => import('@/pages/admin/AdminCustomers'))
 const AdminAnalytics = lazy(() => import('@/pages/admin/AdminAnalytics'))
+const AdminReturns = lazy(() => import('@/pages/admin/AdminReturns'))
+const AdminInventory = lazy(() => import('@/pages/admin/AdminInventory'))
 
 function RouteFallback() {
   return (
@@ -103,22 +108,30 @@ export function AppRoutes() {
             <Route path="reinitialiser-mot-de-passe" element={<ResetPassword />} />
           </Route>
 
-          <Route path="compte" element={<AccountLayout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="profil" element={<Profile />} />
-            <Route path="adresses" element={<Addresses />} />
-            <Route path="commandes" element={<Orders />} />
-            <Route path="commandes/:reference" element={<OrderDetails />} />
-            <Route path="favoris" element={<Wishlist />} />
-            <Route path="avis" element={<MyReviews />} />
+          <Route path="compte" element={<AccountGuard />}>
+            <Route element={<AccountLayout />}>
+              <Route index element={<Dashboard />} />
+              <Route path="profil" element={<Profile />} />
+              <Route path="adresses" element={<Addresses />} />
+              <Route path="commandes" element={<Orders />} />
+              <Route path="commandes/:reference" element={<OrderDetails />} />
+              <Route path="retours" element={<ReturnsHistory />} />
+              <Route path="favoris" element={<Wishlist />} />
+              <Route path="avis" element={<MyReviews />} />
+            </Route>
           </Route>
 
-          <Route path="admin" element={<AdminLayout />}>
-            <Route index element={<AdminDashboard />} />
-            <Route path="commandes" element={<AdminOrders />} />
-            <Route path="catalogue" element={<AdminProducts />} />
-            <Route path="clients" element={<AdminCustomers />} />
-            <Route path="analyses" element={<AdminAnalytics />} />
+          <Route path="admin" element={<AdminGuard />}>
+            <Route element={<AdminLayout />}>
+              <Route index element={<AdminDashboard />} />
+              <Route path="commandes" element={<AdminOrders />} />
+              <Route path="orders" element={<AdminOrders />} />
+              <Route path="catalogue" element={<AdminProducts />} />
+              <Route path="retours" element={<AdminReturns />} />
+              <Route path="inventaire" element={<AdminInventory />} />
+              <Route path="clients" element={<AdminCustomers />} />
+              <Route path="analyses" element={<AdminAnalytics />} />
+            </Route>
           </Route>
 
           <Route path="maintenance" element={<Maintenance />} />

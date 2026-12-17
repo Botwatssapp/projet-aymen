@@ -22,4 +22,20 @@ return [
         'auto_approve' => (bool) env('AUROUS_REVIEWS_AUTO_APPROVE', false),
     ],
 
+    'analytics' => [
+        'allowed_events' => [
+            'page_view',
+            'product_view',
+            'add_to_cart',
+            'remove_from_cart',
+            'begin_checkout',
+            'purchase',
+            'search',
+            'newsletter_signup',
+            'contact_submit',
+        ],
+        'max_properties' => 20,
+        'max_property_length' => 500,
+    ],
+
 ];

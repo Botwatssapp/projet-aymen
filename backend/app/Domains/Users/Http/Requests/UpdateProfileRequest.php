@@ -19,6 +19,9 @@ class UpdateProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'role' => ['prohibited'],
+            'roles' => ['prohibited'],
+            'is_admin' => ['prohibited'],
             'first_name' => ['sometimes', 'string', 'max:100'],
             'last_name' => ['sometimes', 'string', 'max:100'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],

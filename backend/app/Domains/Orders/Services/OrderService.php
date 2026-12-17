@@ -6,6 +6,7 @@ namespace App\Domains\Orders\Services;
 
 use App\Domains\Cart\Models\Cart;
 use App\Domains\Inventory\Services\InventoryService;
+use App\Domains\Orders\Contracts\OrderRefundTransitionGrant;
 use App\Domains\Orders\Enums\OrderStatus;
 use App\Domains\Orders\Events\OrderPlaced;
 use App\Domains\Orders\Models\Order;
@@ -26,6 +27,7 @@ class OrderService
         private readonly InventoryService $inventory,
         private readonly CouponService $coupons,
         private readonly ShippingService $shipping,
+        private readonly OrderInventoryTransitionPolicy $inventoryPolicy,
     ) {}
 
     /**
@@ -36,66 +38,78 @@ class OrderService
      */
     public function createFromCart(Cart $cart, array $data, ?User $user = null): Order
     {
-        $cart->loadMissing(['items.product', 'items.variant']);
-
-        if ($cart->isEmpty()) {
-            throw new DomainException('Votre panier est vide.', 422, 'CART_EMPTY');
-        }
-
-        // Contrôle du stock avant toute écriture.
-        foreach ($cart->items as $item) {
-            if ($item->variant !== null) {
-                $this->inventory->assertCanFulfill($item->variant, $item->quantity);
-            }
-        }
-
         $shippingAddress = $data['shipping_address'];
         // L'adresse de facturation hérite de la livraison pour les champs absents.
         $billingAddress = array_merge($shippingAddress, array_filter($data['billing_address'] ?? []));
 
-        $subtotal = round((float) $cart->items->sum('line_total'), 2);
-        $weight = $this->cartWeight($cart);
+        $order = DB::transaction(function () use ($cart, $user, $data, $shippingAddress, $billingAddress): Order {
+            $lockedCart = Cart::query()->whereKey($cart->getKey())->lockForUpdate()->firstOrFail();
 
-        $coupon = null;
-        $discount = 0.0;
+            if ($lockedCart->status !== Cart::STATUS_ACTIVE) {
+                throw new DomainException('Ce panier a déjà été converti.', 422, 'CART_ALREADY_CONVERTED');
+            }
 
-        if ($cart->coupon_code !== null) {
-            $coupon = $this->coupons->validate($cart->coupon_code, $subtotal, $user);
-            $discount = $this->coupons->discountFor($coupon, $subtotal);
-        }
+            $lockedCart->loadMissing(['items.product', 'items.variant']);
 
-        $shippingCost = 0.0;
-        $shippingMethod = null;
+            if ($lockedCart->isEmpty()) {
+                throw new DomainException('Votre panier est vide.', 422, 'CART_EMPTY');
+            }
 
-        if (! empty($data['shipping_method'])) {
-            $shippingMethod = $this->shipping->resolve(
-                (string) $data['shipping_method'],
-                (string) $shippingAddress['country_code'],
-            );
-            $shippingCost = $shippingMethod->costFor($subtotal - $discount, $weight);
-        }
+            $this->assertCartPurchasable($lockedCart);
 
-        if ($coupon !== null && $coupon->type === 'free_shipping') {
+            foreach ($lockedCart->items as $item) {
+                $item->recalculate();
+
+                if ($item->isDirty()) {
+                    $item->save();
+                }
+            }
+
+            foreach ($lockedCart->items as $item) {
+                if ($item->variant !== null) {
+                    $this->inventory->assertCanFulfill($item->variant, $item->quantity);
+                }
+            }
+
+            $subtotal = round((float) $lockedCart->items->sum('line_total'), 2);
+            $weight = $this->cartWeight($lockedCart);
+
+            $coupon = null;
+            $discount = 0.0;
+
+            if ($lockedCart->coupon_code !== null) {
+                $coupon = $this->coupons->validate($lockedCart->coupon_code, $subtotal, $user);
+                $discount = $this->coupons->discountFor($coupon, $subtotal);
+            }
+
             $shippingCost = 0.0;
-        }
 
-        $grandTotal = round(max(0, $subtotal - $discount) + $shippingCost, 2);
+            if (! empty($data['shipping_method'])) {
+                $shippingMethod = $this->shipping->resolve(
+                    (string) $data['shipping_method'],
+                    (string) $shippingAddress['country_code'],
+                );
+                $shippingCost = $shippingMethod->costFor($subtotal - $discount, $weight);
+            }
 
-        $order = DB::transaction(function () use (
-            $cart, $user, $data, $shippingAddress, $billingAddress,
-            $subtotal, $discount, $shippingCost, $grandTotal, $coupon
-        ): Order {
+            if ($coupon !== null && $coupon->type === 'free_shipping') {
+                $shippingCost = 0.0;
+            }
+
+            $grandTotal = round(max(0, $subtotal - $discount) + $shippingCost, 2);
+
+            $couponForPersistence = $coupon;
             $order = Order::create([
                 'order_number' => $this->generateOrderNumber(),
                 'user_id' => $user?->getKey(),
                 'status' => OrderStatus::PENDING,
-                'currency' => $cart->currency,
+                'currency' => $lockedCart->currency,
                 'subtotal' => $subtotal,
                 'discount_total' => $discount,
                 'tax_total' => 0,
                 'shipping_total' => $shippingCost,
                 'grand_total' => $grandTotal,
-                'coupon_code' => $cart->coupon_code,
+                'coupon_code' => $lockedCart->coupon_code,
                 'customer_email' => $data['customer_email'] ?? $user?->email,
                 'customer_phone' => $data['customer_phone'] ?? $shippingAddress['phone'] ?? $user?->phone,
                 'customer_note' => $data['customer_note'] ?? null,
@@ -105,11 +119,10 @@ class OrderService
                 'correlation_id' => request()->header(CorrelationId::HEADER),
                 'meta' => [
                     'shipping_method' => $data['shipping_method'] ?? null,
-                    'payment_method' => $data['payment_method'] ?? null,
                 ],
             ]);
 
-            foreach ($cart->items as $item) {
+            foreach ($lockedCart->items as $item) {
                 OrderItem::create([
                     'order_id' => $order->getKey(),
                     'product_id' => $item->product_id,
@@ -132,17 +145,17 @@ class OrderService
             $this->recordStatus($order, null, OrderStatus::PENDING, 'Commande créée.');
 
             // Réservation du stock : libérée si le paiement échoue ou expire.
-            foreach ($cart->items as $item) {
+            foreach ($lockedCart->items as $item) {
                 if ($item->variant !== null) {
                     $this->inventory->reserve($item->variant, $item->quantity, Order::class, $order->getKey());
                 }
             }
 
-            if ($coupon !== null) {
-                $this->coupons->recordUsage($coupon, $order, (float) $order->discount_total, $order->user);
+            if ($couponForPersistence !== null) {
+                $this->coupons->recordUsage($couponForPersistence, $order, (float) $order->discount_total, $order->user);
             }
 
-            $cart->forceFill(['status' => Cart::STATUS_CONVERTED])->save();
+            $lockedCart->forceFill(['status' => Cart::STATUS_CONVERTED])->save();
 
             return $order;
         });
@@ -154,6 +167,32 @@ class OrderService
 
     public function transitionTo(Order $order, OrderStatus $target, ?string $comment = null, ?User $actor = null): Order
     {
+        if ($target === OrderStatus::REFUNDED) {
+            throw new DomainException(
+                'Le statut REFUNDED est réservé au flux remboursement.',
+                422,
+                'REFUND_TRANSITION_FORBIDDEN',
+            );
+        }
+
+        return $this->transitionToWithRefundGrant($order, $target, $comment, $actor, null);
+    }
+
+    public function transitionToWithRefundGrant(
+        Order $order,
+        OrderStatus $target,
+        ?string $comment = null,
+        ?User $actor = null,
+        ?OrderRefundTransitionGrant $grant = null,
+    ): Order {
+        if ($target === OrderStatus::REFUNDED && $grant === null) {
+            throw new DomainException(
+                'Le statut REFUNDED est réservé au flux remboursement.',
+                422,
+                'REFUND_TRANSITION_FORBIDDEN',
+            );
+        }
+
         $current = $order->status;
 
         if ($current === $target) {
@@ -168,31 +207,60 @@ class OrderService
             );
         }
 
-        DB::transaction(function () use ($order, $current, $target, $comment, $actor): void {
+        DB::transaction(function () use ($order, $target, $comment, $actor): void {
+            $locked = Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+            $current = $locked->status;
+
+            if ($current === $target) {
+                return;
+            }
+
+            if (! $current->canTransitionTo($target)) {
+                throw new DomainException(
+                    sprintf('Transition « %s » → « %s » non autorisée.', $current->value, $target->value),
+                    422,
+                    'INVALID_STATUS_TRANSITION',
+                );
+            }
+
             $timestamps = match ($target) {
-                OrderStatus::PAID => ['paid_at' => now(), 'paid_total' => $order->grand_total],
+                OrderStatus::PAID => ['paid_at' => now(), 'paid_total' => $locked->grand_total],
                 OrderStatus::SHIPPED => ['shipped_at' => now()],
                 OrderStatus::DELIVERED => ['delivered_at' => now()],
                 OrderStatus::CANCELLED => ['cancelled_at' => now(), 'cancel_reason' => $comment],
                 default => [],
             };
 
-            $order->forceFill(['status' => $target] + $timestamps)->save();
+            $locked->forceFill(['status' => $target] + $timestamps)->save();
 
-            $this->recordStatus($order, $current, $target, $comment, $actor);
+            $this->recordStatus($locked, $current, $target, $comment, $actor);
 
-            $order->loadMissing('items.variant');
+            $locked->loadMissing('items.variant');
 
-            // Sortie définitive du stock au paiement, libération à l'annulation.
-            foreach ($order->items as $item) {
+            foreach ($locked->items as $item) {
                 if ($item->variant === null) {
                     continue;
                 }
 
                 if ($target === OrderStatus::PAID) {
-                    $this->inventory->commit($item->variant, $item->quantity, Order::class, $order->getKey());
-                } elseif (in_array($target, [OrderStatus::CANCELLED, OrderStatus::PAYMENT_FAILED], true)) {
-                    $this->inventory->release($item->variant, $item->quantity, Order::class, $order->getKey());
+                    $this->inventory->commit($item->variant, $item->quantity, Order::class, $locked->getKey());
+                } elseif ($this->inventoryPolicy->shouldReleaseUncommittedReservation($current, $target)) {
+                    $outstanding = $this->inventory->reservedOutstandingForOrderVariant(
+                        $locked->getKey(),
+                        $item->variant->getKey(),
+                        Order::class,
+                    );
+
+                    if ($outstanding <= 0) {
+                        continue;
+                    }
+
+                    $this->inventory->releaseForOrderReference(
+                        $item->variant,
+                        $item->quantity,
+                        Order::class,
+                        $locked->getKey(),
+                    );
                 }
             }
         });
@@ -219,6 +287,29 @@ class OrderService
             'comment' => $comment,
             'user_id' => $actor?->getKey(),
         ]);
+    }
+
+    private function assertCartPurchasable(Cart $cart): void
+    {
+        foreach ($cart->items as $item) {
+            $product = $item->product;
+
+            if ($product === null || ! $product->is_published) {
+                throw new DomainException(
+                    sprintf('Le produit « %s » n\'est plus disponible.', $item->name),
+                    422,
+                    'PRODUCT_UNAVAILABLE',
+                );
+            }
+
+            if ($item->variant !== null && ! $item->variant->is_active) {
+                throw new DomainException(
+                    sprintf('La variante « %s » n\'est plus disponible.', $item->variant_label ?? $item->name),
+                    422,
+                    'VARIANT_UNAVAILABLE',
+                );
+            }
+        }
     }
 
     private function cartWeight(Cart $cart): float

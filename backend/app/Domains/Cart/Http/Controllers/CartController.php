@@ -24,6 +24,22 @@ class CartController
         return ApiResponse::success(new CartResource($this->cart($request)));
     }
 
+    /**
+     * Fusion explicite panier invité → compte (idempotente, authentification requise).
+     */
+    public function merge(Request $request): JsonResponse
+    {
+        $user = $this->user($request);
+
+        if ($user === null) {
+            return ApiResponse::error('Authentification requise.', 401, [], 'UNAUTHENTICATED');
+        }
+
+        $cart = $this->carts->mergeGuestCartForUser($user, $request->header('X-Cart-Token'));
+
+        return ApiResponse::success(new CartResource($cart), 'Panier fusionné.');
+    }
+
     public function addItem(AddCartItemRequest $request): JsonResponse
     {
         $cart = $this->carts->addItem(

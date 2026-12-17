@@ -76,7 +76,7 @@ export function Dashboard() {
 
           {orders.isLoading ? (
             <LoadingSpinner />
-          ) : (orders.data ?? []).length === 0 ? (
+          ) : (orders.data?.items ?? []).length === 0 ? (
             <p className="text-sm text-muted">{t('account.noOrders')}</p>
           ) : (
             <div className="overflow-x-auto">
@@ -98,11 +98,11 @@ export function Dashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {(orders.data ?? []).slice(0, 3).map((order) => (
+                  {(orders.data?.items ?? []).slice(0, 3).map((order) => (
                     <tr key={order.id}>
                       <td className="py-3.5">
                         <Link
-                          to={`/compte/commandes/${order.reference}`}
+                          to={`/compte/commandes/${order.id}`}
                           className="text-dark-brown link-underline"
                         >
                           #{order.reference}

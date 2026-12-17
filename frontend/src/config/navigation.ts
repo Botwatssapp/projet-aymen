@@ -44,6 +44,7 @@ export const footerNav: { titleKey: string; links: NavLink[] }[] = [
 export const accountNav: NavLink[] = [
   { labelKey: 'account.dashboard', to: '/compte' },
   { labelKey: 'account.orders', to: '/compte/commandes' },
+  { labelKey: 'returns.historyTitle', to: '/compte/retours' },
   { labelKey: 'account.wishlist', to: '/compte/favoris' },
   { labelKey: 'account.addresses', to: '/compte/adresses' },
   { labelKey: 'account.reviews', to: '/compte/avis' },
@@ -53,7 +54,9 @@ export const accountNav: NavLink[] = [
 export const adminNav: { labelKey: string; to: string; icon: string }[] = [
   { labelKey: 'admin.dashboard', to: '/admin', icon: 'grid' },
   { labelKey: 'admin.orders', to: '/admin/commandes', icon: 'orders' },
+  { labelKey: 'admin.returns', to: '/admin/retours', icon: 'orders' },
   { labelKey: 'admin.catalog', to: '/admin/catalogue', icon: 'catalog' },
+  { labelKey: 'admin.inventory', to: '/admin/inventaire', icon: 'catalog' },
   { labelKey: 'admin.customers', to: '/admin/clients', icon: 'customers' },
   { labelKey: 'admin.analytics', to: '/admin/analyses', icon: 'analytics' },
 ]

@@ -10,6 +10,16 @@ class StoreAddressRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        if ($this->user() === null) {
+            return false;
+        }
+
+        $uuid = $this->route()?->parameter('uuid') ?? $this->route()?->parameter('address');
+
+        if (is_string($uuid) && $uuid !== '') {
+            return $this->user()->addresses()->where('uuid', $uuid)->exists();
+        }
+
         return true;
     }
 

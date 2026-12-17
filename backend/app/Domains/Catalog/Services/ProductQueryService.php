@@ -8,6 +8,7 @@ use App\Domains\Catalog\Models\Category;
 use App\Domains\Catalog\Models\Product;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 class ProductQueryService
 {
@@ -201,5 +202,43 @@ class ProductQueryService
             'min' => (float) ($row?->min_price ?? 0),
             'max' => (float) ($row?->max_price ?? 0),
         ];
+    }
+
+    /**
+     * Produits mis en avant pour la vitrine.
+     */
+    public function featured(int $limit = 3): Collection
+    {
+        $limit = min(max($limit, 1), 12);
+
+        return Product::query()
+            ->published()
+            ->featured()
+            ->with(['brand', 'primaryImage', 'defaultVariant', 'categories:id,name,slug'])
+            ->orderByDesc('published_at')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Suggestions basées sur les catégories du produit courant.
+     */
+    public function related(Product $product, int $limit = 4): Collection
+    {
+        $limit = min(max($limit, 1), 12);
+        $categoryIds = $product->relationLoaded('categories')
+            ? $product->categories->pluck('id')
+            : $product->categories()->pluck('categories.id');
+
+        $query = Product::query()
+            ->published()
+            ->whereKeyNot($product->getKey())
+            ->with(['brand', 'primaryImage', 'defaultVariant', 'categories:id,name,slug']);
+
+        if ($categoryIds->isNotEmpty()) {
+            $query->whereHas('categories', fn (Builder $q) => $q->whereIn('categories.id', $categoryIds));
+        }
+
+        return $query->orderByDesc('rating_avg')->orderByDesc('reviews_count')->limit($limit)->get();
     }
 }

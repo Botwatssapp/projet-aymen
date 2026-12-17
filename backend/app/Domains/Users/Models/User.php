@@ -131,7 +131,28 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->hasRole('admin');
+        return $this->hasRole(Role::ADMIN);
+    }
+
+    public function isManager(): bool
+    {
+        return $this->hasRole(Role::MANAGER);
+    }
+
+    /**
+     * Accès au back-office : admin (complet) ou gestionnaire avec au moins une permission.
+     */
+    public function canAccessBackoffice(): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if ($this->isManager() && $this->permissions()->isNotEmpty()) {
+            return true;
+        }
+
+        return false;
     }
 
     /**

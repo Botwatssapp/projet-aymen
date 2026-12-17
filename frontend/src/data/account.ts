@@ -1,4 +1,12 @@
-import type { Address, Order, User } from '@/types'
+import type { Address, Order, OrderLine, User } from '@/types'
+
+function withLineSnapshots(lines: Omit<OrderLine, 'unitPrice' | 'lineTotal'>[]): OrderLine[] {
+  return lines.map((line) => ({
+    ...line,
+    unitPrice: line.price,
+    lineTotal: line.price * line.quantity,
+  }))
+}
 
 export const demoUser: User = {
   id: 'u-001',
@@ -27,23 +35,29 @@ export const demoAddresses: Address[] = [
   {
     id: 'a-1',
     label: 'Home Sanctuary',
+    firstName: 'Julian',
+    lastName: 'Al-Fayed',
     fullName: 'Julian Al-Fayed',
     line1: '1248 Desert Bloom Ave.',
     line2: 'Villa 6',
     city: 'Marrakech',
     postalCode: '40000',
     country: 'Maroc',
+    countryCode: 'MA',
     phone: '+212 6 12 34 56 78',
     isDefault: true,
   },
   {
     id: 'a-2',
     label: 'Atelier',
+    firstName: 'Julian',
+    lastName: 'Al-Fayed',
     fullName: 'Julian Al-Fayed',
     line1: '42 Rue de la Liberté',
     city: 'Guéliz, Marrakech',
     postalCode: '40020',
     country: 'Maroc',
+    countryCode: 'MA',
     phone: '+212 5 24 43 21 10',
     isDefault: false,
   },
@@ -63,7 +77,7 @@ export const demoOrders: Order[] = [
     address: demoAddresses[0],
     trackingNumber: 'MA-7741-0092-XT',
     carrier: 'Aurous Express',
-    lines: [
+    lines: withLineSnapshots([
       {
         productId: 'p-001',
         name: 'L’Or du Maroc — Argan Pur',
@@ -82,7 +96,7 @@ export const demoOrders: Order[] = [
         vessel: 'bottle',
         hue: 34,
       },
-    ],
+    ]),
     timeline: [
       { status: 'confirmed', label: 'Commande confirmée', date: '2025-02-12', done: true },
       { status: 'processing', label: 'Préparation à Marrakech', date: '2025-02-13', done: true },
@@ -103,7 +117,7 @@ export const demoOrders: Order[] = [
     address: demoAddresses[0],
     trackingNumber: 'MA-7714-8830-QP',
     carrier: 'Aurous Express',
-    lines: [
+    lines: withLineSnapshots([
       {
         productId: 'p-009',
         name: 'Sérum Soie Liquide',
@@ -122,7 +136,7 @@ export const demoOrders: Order[] = [
         vessel: 'jar',
         hue: 26,
       },
-    ],
+    ]),
     timeline: [
       { status: 'confirmed', label: 'Commande confirmée', date: '2024-12-28', done: true },
       { status: 'processing', label: 'Préparation à Marrakech', date: '2024-12-29', done: true },
@@ -141,7 +155,7 @@ export const demoOrders: Order[] = [
     total: 2371,
     paymentMethod: 'Carte •••• 1881',
     address: demoAddresses[1],
-    lines: [
+    lines: withLineSnapshots([
       {
         productId: 'p-011',
         name: 'Le Trio du Souss',
@@ -151,7 +165,7 @@ export const demoOrders: Order[] = [
         vessel: 'set',
         hue: 42,
       },
-    ],
+    ]),
     timeline: [
       { status: 'confirmed', label: 'Commande confirmée', date: '2024-10-05', done: true },
       { status: 'processing', label: 'Préparation à Marrakech', date: '2024-10-06', done: true },

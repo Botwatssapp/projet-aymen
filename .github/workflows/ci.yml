@@ -100,7 +100,7 @@ jobs:
           DB_DATABASE: aurous_h2_test
           DB_USERNAME: root
           DB_PASSWORD: ci_h2_root
-        run: php artisan test --configuration=phpunit.mysql-h2.xml
+        run: vendor/bin/phpunit --configuration=phpunit.mysql-h2.xml
 
   frontend:
     name: Frontend (build)

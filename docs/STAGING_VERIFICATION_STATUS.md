@@ -1,29 +1,30 @@
-# Phase 14 / P0-B — Statut vérification MySQL staging
+# AUROUS — MySQL local & staging distant
 
-**Dernière mise à jour :** 2026-12-16
+**Dernière mise à jour :** 2026-12-18
 
-## Configuration ajoutée (dépôt)
+## Développement local (poste)
 
-- `docker-compose.staging.yml` — service `mysql-staging`, base `aurous_staging`, volume **`aurous_mysql_staging_data`** (pas `mysql_data`).
-- `backend/.env.staging.example` — cible `127.0.0.1:3307`.
+- **Un seul** conteneur MySQL : service `mysql` dans `docker-compose.yml`.
+- **Port :** `3306` — base **`aurous`**, volume Docker `projetaymen_mysql_data`.
+- **Laravel :** `backend/.env` → `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=aurous`.
+- **Supprimé :** second MySQL local (`docker-compose.staging.yml`, port 3307, `aurous_staging`).
 
-## Exécution
+## Staging distant
 
-- **Tentative `docker compose -f docker-compose.staging.yml up -d` :** échec — daemon Docker indisponible sur la machine (`dockerDesktopLinuxEngine` introuvable).
-- **Aucune migration** exécutée sur MySQL (ni `aurous`, ni staging).
-- **Base métier `aurous` / volume `mysql_data` :** non touchés.
+- Le déploiement **staging** (environnement hébergé) reste défini par **`.github/workflows/deploy.yml`** — hors conteneur MySQL local.
+- Les migrations refunds/returns v1 et la garde H2 doivent être validées sur l’instance MySQL **du serveur staging** selon `docs/STAGING_MIGRATION_RUNBOOK.md`.
 
-## H2 MySQL
+## H2 MySQL (colonne générée)
 
-- **Non vérifié** sur MySQL réel (staging non démarré).
-- Comportement applicatif + unicité logique couverts par tests SQLite ; test PHPUnit H2 sur colonne générée toujours **skipped** sans MySQL.
+- Migration `2026_12_10_010000_add_refunds_one_succeeded_per_order_guard` : colonne **`succeeded_order_id_guard`** en **VIRTUAL** (MySQL 8.4 — `STORED` provoquait l’erreur 1215 avec FK `order_id`).
+- Vérifier après migrate : index unique `refunds_uq_one_succeeded_per_order`.
 
-## Pour débloquer
+## Commandes de vérification locale
 
-1. Démarrer Docker Desktop.
-2. `docker compose -f docker-compose.staging.yml up -d`
-3. Vérifier connexion : hôte `127.0.0.1`, port `3307`, base `aurous_staging`.
-4. `cd backend` avec variables `.env.staging.example`.
-5. `php artisan refunds:preflight-succeeded-duplicates --json`
-6. `php artisan migrate --force` (staging uniquement).
-7. Vérifier colonne `succeeded_order_id_guard` et index `refunds_uq_one_succeeded_per_order`.
+```bash
+docker compose up -d mysql
+cd backend
+php artisan migrate --force
+php artisan db:seed
+php artisan refunds:preflight-succeeded-duplicates --json
+```

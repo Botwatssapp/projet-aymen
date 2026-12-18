@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Schema;
 /**
  * H2 — Au plus un remboursement succeeded par commande (spec Phase 0 §3.1, plan §6.2).
  *
- * MySQL 8 uniquement (colonne générée STORED). SQLite / autres drivers : no-op
+ * MySQL 8 uniquement (colonne générée VIRTUAL — STORED provoque erreur 1215 avec FK order_id sur 8.4).
+ * SQLite / autres drivers : no-op
  * (les tests PHPUnit utilisent SQLite :memory: sans cette contrainte).
  *
  * Avant déploiement prod : exécuter sur la base cible
@@ -38,7 +39,7 @@ return new class extends Migration
             <<<'SQL'
             ALTER TABLE `refunds`
             ADD COLUMN `%s` BIGINT UNSIGNED
-                GENERATED ALWAYS AS (CASE WHEN `status` = 'succeeded' THEN `order_id` ELSE NULL END) STORED,
+                GENERATED ALWAYS AS (IF(`status` = 'succeeded', `order_id`, NULL)) VIRTUAL,
             ADD UNIQUE INDEX `%s` (`%s`)
             SQL,
             self::GENERATED_COLUMN,

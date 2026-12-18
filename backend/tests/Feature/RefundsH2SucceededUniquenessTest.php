@@ -14,6 +14,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Tests\Integration\MysqlH2IntegrationTestCase;
 use Tests\Support\CreatesPaidOrders;
 use Tests\TestCase;
 
@@ -82,7 +83,16 @@ class RefundsH2SucceededUniquenessTest extends TestCase
     {
         if (! Schema::hasColumn('refunds', 'succeeded_order_id_guard')) {
             $this->markTestSkipped(
-                'Colonne H2 absente (SQLite :memory: ou migration MySQL non exécutée) — valider sur MySQL 8 dédié.',
+                'Colonne H2 absente (SQLite :memory:) — preuve MySQL : tests/Integration avec phpunit.mysql-h2.xml.',
+            );
+        }
+
+        if (
+            Schema::getConnection()->getDriverName() === 'mysql'
+            && (string) config('database.connections.mysql.database') !== MysqlH2IntegrationTestCase::ISOLATED_DATABASE
+        ) {
+            $this->markTestSkipped(
+                'Ne pas exécuter la preuve SQL H2 sur la base locale — utiliser RefundsH2MysqlUniqueConstraintTest (aurous_h2_test).',
             );
         }
 

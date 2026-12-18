@@ -12,7 +12,7 @@
 | Backend | **~88 %** (API retours, catalogue admin, inventaire, éligibilité remboursement opérationnels ; couverture tests élargie) |
 | Frontend | **~78 %** (écrans admin retours, historique client, catalogue/inventaire, panneau remboursement manuel branchés API ; upload images catalogue côté UI encore minimal) |
 | Intégration | **~80 %** (contrats alignés sur flux critiques ; parcours E2E navigateur non rejoués intégralement dans cette session) |
-| **Verdict global** | **CONDITIONNELLEMENT COMPLET** — fonctionnalité applicative phases 8–13 en grande partie livrée et testée automatisément ; **phase 14 MySQL staging BLOQUÉE** (absence de base jetable distincte). |
+| **Verdict global** | **CONDITIONNELLEMENT COMPLET** — phases 8–13 largement livrées ; **dev local** : un MySQL (`aurous` / 3306) — voir `docs/STAGING_VERIFICATION_STATUS.md` (2026-12-18). Staging **serveur** distant toujours via CI. |
 
 ---
 
@@ -88,7 +88,7 @@
 
 ---
 
-### Phase 14 — MySQL staging — **BLOCKED (environnement)**
+### Phase 14 — MySQL — **dev local consolidé (2026-12-18)** ; staging serveur à valider au déploiement
 
 Voir `docs/STAGING_VERIFICATION_STATUS.md`. Aucune migration exécutée sur MySQL local/Docker (`aurous` + volume métier). Contrainte H2 **non validée sur MySQL**.
 

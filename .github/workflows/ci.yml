@@ -48,6 +48,60 @@ jobs:
       - name: Run tests
         run: php artisan test
 
+  mysql-h2-integration:
+    name: Backend (MySQL 8.4 H2 constraint)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      mysql_h2:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_h2_root
+          MYSQL_DATABASE: aurous_h2_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -pci_h2_root"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: bcmath, ctype, curl, dom, fileinfo, intl, mbstring, openssl, pdo, pdo_mysql, tokenizer, xml, zip
+          coverage: none
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: backend/vendor
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Run H2 MySQL integration tests
+        env:
+          AUROUS_H2_MYSQL_INTEGRATION: "1"
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_DATABASE: aurous_h2_test
+          DB_USERNAME: root
+          DB_PASSWORD: ci_h2_root
+        run: php artisan test --configuration=phpunit.mysql-h2.xml
+
   frontend:
     name: Frontend (build)
     runs-on: ubuntu-latest

@@ -1,54 +1,42 @@
-# AUROUS — Runbook migrations staging (MySQL 8.4)
+# AUROUS — Runbook migrations MySQL (dev local & staging serveur)
 
-**Ne pas exécuter sur la base MySQL locale du développeur sans sauvegarde et sans environnement staging dédié.**
+## Développement local
 
-## Prérequis
+**Une** instance MySQL (`docker compose up -d mysql`), base **`aurous`**, port **3306**.
 
-1. Sauvegarde complète MySQL (`mysqldump`) avant toute migration.
-2. PHP 8.3+, Composer, extensions Laravel requises.
-3. Variables `.env` staging pointant vers la base **staging** (pas la prod locale du poste).
-4. Fenêtre de maintenance si l’app est déjà exposée.
-
-## Pré-vol H2 (lecture seule)
+1. Sauvegarde optionnelle si données non jetables (`mysqldump`).
+2. `cd backend` — variables dans `backend/.env` (voir `backend/.env.example`).
+3. Pré-vol H2 (recommandé si la base contient déjà des refunds) :
 
 ```bash
-cd backend
 php artisan refunds:preflight-succeeded-duplicates --json
 ```
 
-- Exit **0** : aucun doublon `refunds.status = succeeded` par `order_id`.
-- Exit **1** : corriger les données manuellement (process métier + finance) **avant** la migration H2.
-
-## Ordre des migrations critiques (refunds / returns V1)
-
-Vérifier que les fichiers suivants sont présents et **non modifiés rétroactivement** s’ils sont déjà appliqués en staging :
-
-1. `2026_12_09_200000_align_refunds_returns_schema.php` (si présent dans l’historique)
-2. `2026_12_09_200100_create_returns_refunds_v1_tables.php`
-3. `2026_12_10_010000_add_refunds_one_succeeded_per_order_guard.php` (**MySQL uniquement** — no-op sur SQLite)
-
-## Commandes staging (exemple)
+4. Migrations et seed :
 
 ```bash
-cd backend
 php artisan migrate --force
-php artisan config:cache
-php artisan route:cache
+php artisan db:seed
 ```
 
-## Validation post-migration
+5. Validation : `php artisan migrate:status` (aucune Pending), tables `return_requests` / `refunds.succeeded_order_id_guard` présentes.
 
-1. `php artisan refunds:preflight-succeeded-duplicates` → exit 0.
-2. Sur MySQL : vérifier colonne `refunds.succeeded_order_id_guard` et index `refunds_uq_one_succeeded_per_order`.
-3. Smoke API admin (token staging) : liste commandes, pré-remboursement refusé sans permission.
-4. **Ne pas** lancer `migrate:fresh`, `db:wipe`, ni seeders destructifs sur des données métier.
+**Ne pas utiliser** `docker compose down -v` sur le volume MySQL sans intention explicite de tout effacer.
+
+## Staging / production (serveur distant)
+
+Pour l’environnement **staging** déployé via CI (`.github/workflows/deploy.yml`) :
+
+1. Sauvegarde complète MySQL avant migration.
+2. Fenêtre de maintenance si l’app est exposée.
+3. Même pré-vol H2 et ordre des migrations critiques :
+   - `2026_12_09_200000_extend_refunds_table_for_v1`
+   - `2026_12_09_200100_create_returns_refunds_v1_tables`
+   - `2026_12_10_010000_add_refunds_one_succeeded_per_order_guard` (MySQL — VIRTUAL sur 8.4+)
+   - `2026_12_16_180000_return_restock_idempotency`
+4. `php artisan migrate --force` sur l’hôte cible avec `.env` du serveur staging — **pas** le MySQL Docker du poste de dev.
 
 ## Rollback
 
-- La migration H2 supprime l’index et la colonne générée au `down()`.
-- Rollback des tables returns/refunds V1 uniquement si **aucune** donnée métier n’a été créée ; sinon restauration depuis sauvegarde.
-
-## Non vérifié dans ce dépôt
-
-- Application effective sur MySQL projet local : **interdite** par politique de sécurité launch.
-- Validation PSP sandbox : hors scope migrations.
+- H2 : `down()` supprime l’index et la colonne générée.
+- Tables returns/refunds v1 : rollback seulement sans données métier ; sinon restauration depuis sauvegarde.

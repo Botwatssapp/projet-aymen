@@ -3,8 +3,6 @@
 .env.*
 !.env.example
 !**/.env.example
-!.env.staging.example
-!**/.env.staging.example
 
 # Dépendances
 **/node_modules/
